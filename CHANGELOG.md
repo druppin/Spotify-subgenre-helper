@@ -3,6 +3,11 @@
 What changed in each release of Spotify Subgenre Assistant. Downloads and
 install steps are on the [Releases page](https://github.com/druppin/Spotify-subgenre-helper/releases).
 
+## [Unreleased]
+
+### Changed
+- **Flows**: running a flow now also removes songs from its playlist that aren't in any of its sources, including songs added by hand. Before, it only removed songs it had added itself.
+
 ## [1.4.0] - 2026-11-18
 
 There was no 1.3.0 release; this follows 1.2.0.

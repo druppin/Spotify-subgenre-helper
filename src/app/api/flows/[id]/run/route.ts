@@ -4,7 +4,7 @@ import { SpotifyClient } from "@/lib/spotify/client";
 import { spotifyErrorResponse } from "@/lib/spotify/routeError";
 import { getFlow, runFlow } from "@/lib/flows";
 
-/** Runs the flow: adds the songs its target is missing and removes ones it added that no longer fit. */
+/** Runs the flow: adds the songs its target is missing and removes ones no source has any more. */
 export async function POST(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const flow = getFlow(Number(id));

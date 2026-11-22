@@ -10,10 +10,8 @@ import { getTrackGenreDetails, normalizeGenre, type TrackGenreDetails } from "@/
 /*
  * Flows pool playlists (and Liked Songs) into one target playlist. Each
  * source is wired in with optional filters; running a flow adds the songs
- * that pass and aren't in the target yet, and removes songs it added
- * earlier that no longer pass (left a source, or a filter changed). Songs
- * added to the target by hand, or before flows remembered what they added,
- * are never removed. Stored in the library database (flows, flow_sources,
+ * that pass and aren't in the target yet, and removes songs that aren't in
+ * any source, plus songs it added that a filter now keeps out. Stored in the library database (flows, flow_sources,
  * flow_added — see db.ts).
  */
 
@@ -189,7 +187,7 @@ export interface FlowResult {
   sources: FlowSourceResult[];
   targetTotal: number;
   newSongs: { track: LibraryTrack; from: string }[];
-  // Songs the flow added earlier that no longer pass any source.
+  // Songs in no source, or added by the flow and now kept out by a filter.
   removedSongs: LibraryTrack[];
 }
 
@@ -228,9 +226,15 @@ export async function computeFlow(
     const covers = [...new Set(tracks.map((t) => t.image).filter((c): c is string => !!c))].slice(0, 4);
     return { sourceId: source.sourceId, total: tracks.length, passing: passing.length, newCount, covers };
   });
-  const removedSongs = [
-    ...new Map(targetTracks.filter((t) => addedBefore.has(t.uri) && !passingAll.has(t.uri)).map((t) => [t.uri, t])).values(),
-  ];
+  const inAnySource = new Set(lists.flat().map((t) => t.uri));
+  const gone = targetTracks.filter(
+    (t) =>
+      isTrack(t) &&
+      !passingAll.has(t.uri) &&
+      // No sources wired in yet: don't empty the target.
+      ((sources.length > 0 && !inAnySource.has(t.uri)) || addedBefore.has(t.uri))
+  );
+  const removedSongs = [...new Map(gone.map((t) => [t.uri, t])).values()];
   return { sources: results, targetTotal: targetTracks.length, newSongs, removedSongs };
 }
 
@@ -241,8 +245,8 @@ export function previewFlow(flowId: number, sources: FlowSource[], targetId: str
 
 /**
  * Runs a flow: brings each source and the target up to date with Spotify,
- * adds the passing songs the target doesn't have, and removes the songs it
- * added before that no longer pass. Returns what changed.
+ * adds the passing songs the target doesn't have, and removes songs in no
+ * source plus ones it added that a filter now keeps out. Returns what changed.
  */
 export async function runFlow(flow: Flow, spotify: SpotifyClient): Promise<FlowResult> {
   if (!flow.targetId) throw new Error("Pick the playlist this flow fills first.");
