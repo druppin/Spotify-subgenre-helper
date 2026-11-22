@@ -8,6 +8,8 @@ export interface PlaylistGenreTrack {
   confidence: number | null;
   // Has tags the AI hasn't scored yet.
   unscored: boolean;
+  // Its metadata (Last.fm, MusicBrainz, ...) is saved, so analyzing it skips those lookups.
+  infoSaved: boolean;
 }
 
 export async function fetchPlaylistGenres(playlistId: string): Promise<PlaylistGenreTrack[]> {

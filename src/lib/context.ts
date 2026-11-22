@@ -28,6 +28,16 @@ export type ContextStep = (typeof CONTEXT_STEPS)[number];
 // The full set for a summary: the context sources, then the AI itself.
 export type SummaryStep = ContextStep | "ai";
 
+// Contexts being built right now, so background prefetching (prefetch.ts)
+// can wait while anything else is looking songs up.
+let inFlight = 0;
+export const contextBuildsInFlight = () => inFlight;
+
+/** Whether a song's context is saved, so building it costs no lookups. */
+export async function hasSavedContext(trackId: string): Promise<boolean> {
+  return (await contextCache.get(trackId)) !== undefined;
+}
+
 /**
  * Pulls Spotify metadata + artist genre tags + Last.fm tags/bio + ReccoBeats
  * audio-feature data into one JSON object per track. Cached per track ID
@@ -46,7 +56,8 @@ export async function buildTrackContext(
   // What the user's own file says is added on the way out rather than
   // cached, so a song measured after its context was saved still gets it,
   // and its closest songs follow the playlists as they change.
-  const built = await buildSavedContext(trackId, spotify, onStep, refresh);
+  inFlight++;
+  const built = await buildSavedContext(trackId, spotify, onStep, refresh).finally(() => inFlight--);
   const mixDensity = getMixDensity(trackId) ?? undefined;
   const soundsLike = getSoundsLike(trackId) ?? undefined;
   return mixDensity || soundsLike ? { ...built, context: { ...built.context, mixDensity, soundsLike } } : built;

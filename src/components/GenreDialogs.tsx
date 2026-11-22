@@ -51,8 +51,11 @@ function usePlaylistGenres(playlistId: string | null, reloadNonce: number): Load
     };
   }, [playlistId, key]);
 
-  // Anything loaded for a different playlist/reload is stale.
-  return state?.key === key ? state.loaded : { status: "loading" };
+  if (state?.key === key) return state.loaded;
+  // Reloading the same playlist keeps showing what's loaded, so a run in
+  // progress (which a reload would unmount) carries on.
+  if (state?.key.startsWith(`${playlistId}:`) && state.loaded.status === "ready") return state.loaded;
+  return { status: "loading" };
 }
 
 function Overlay({
@@ -184,6 +187,8 @@ type RunMessage =
         scoreError?: string;
         error?: string;
         songSpecific?: boolean;
+        // Metadata-only runs: a source didn't answer, so nothing was saved.
+        lookupFailed?: boolean;
       };
     }
   | { done: true };
@@ -201,6 +206,92 @@ async function* readMessages(res: Response): AsyncGenerator<RunMessage> {
     buffered = lines.pop() ?? "";
     for (const line of lines) if (line) yield JSON.parse(line);
   }
+}
+
+// MusicBrainz allows one request a second, shared by every song, so more
+// than this at once only queues.
+const METADATA_CONCURRENCY = 3;
+
+/**
+ * Saves songs' metadata without the AI, on its own run beside any genre
+ * run, so the lookups (the slow part) get ahead of the songs being analyzed.
+ */
+function MetadataRun({ songs, onFinished }: { songs: PlaylistGenreTrack[]; onFinished: () => void }) {
+  const [progress, setProgress] = useState<{ done: number; failed: number; total: number } | null>(null);
+  const [running, setRunning] = useState(false);
+  const runIdRef = useRef<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const start = async () => {
+    const runId = crypto.randomUUID();
+    runIdRef.current = runId;
+    const abort = new AbortController();
+    abortRef.current = abort;
+    setRunning(true);
+    let done = 0;
+    let failed = 0;
+    setProgress({ done, failed, total: songs.length });
+    try {
+      const res = await fetch("/api/genre-runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ runId, trackIds: songs.map((t) => t.id), concurrency: METADATA_CONCURRENCY, metadataOnly: true }),
+        signal: abort.signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      for await (const message of readMessages(res)) {
+        if ("done" in message) break;
+        if (!("status" in message)) continue;
+        done++;
+        if (message.status >= 400 || message.body.lookupFailed) failed++;
+        setProgress({ done, failed, total: songs.length });
+      }
+    } catch {
+      // Stopped, or the connection dropped; what finished is saved.
+    }
+    runIdRef.current = null;
+    setRunning(false);
+    onFinished();
+  };
+
+  const stop = () => {
+    if (runIdRef.current) fetch(`/api/genre-runs?runId=${runIdRef.current}`, { method: "DELETE" }).catch(() => {});
+  };
+
+  if (!running && songs.length === 0 && !progress) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      {running && progress ? (
+        <>
+          <span className="text-ink-2">
+            Fetching song info: {progress.done} of {progress.total}
+            {progress.failed > 0 && ` (${progress.failed} couldn't be looked up)`}
+          </span>
+          <button onClick={stop} className="text-xs text-muted hover:text-danger">
+            Stop
+          </button>
+        </>
+      ) : (
+        <>
+          {songs.length > 0 && (
+            <button
+              onClick={start}
+              title="Looks these songs up on Spotify, Last.fm, MusicBrainz and the audio service and saves what it finds, without the AI. Runs alongside analyzing, so later songs are ready when their turn comes."
+              className="rounded-md border border-line-strong px-3 py-1 text-sm text-ink hover:border-ink-2"
+            >
+              Fetch info for {songs.length} {songs.length === 1 ? "song" : "songs"}
+            </button>
+          )}
+          <span className="text-xs text-muted">
+            {progress
+              ? `Saved info for ${progress.done - progress.failed} of ${progress.total}.`
+              : "Info for these isn't saved yet. No AI requests."}
+          </span>
+        </>
+      )}
+    </div>
+  );
 }
 
 export function GenerateGenresDialog({
@@ -278,6 +369,9 @@ export function GenerateGenresDialog({
     }
     return list;
   })();
+
+  // Songs to analyze whose metadata isn't saved yet, in the order they'd be analyzed.
+  const missingInfo = missing.filter((t) => !t.infoSaved);
 
   // Songs with tags from before confidence scores, which the AI can score
   // without changing the tags.
@@ -575,6 +669,10 @@ export function GenerateGenresDialog({
                 </span>
               </label>
             </div>
+          )}
+
+          {loaded.status === "ready" && (
+            <MetadataRun key={playlistId} songs={missingInfo} onFinished={() => setReloadNonce((n) => n + 1)} />
           )}
 
           {!progress && stoppedReason && <p className="text-xs text-warn">{stoppedReason}</p>}

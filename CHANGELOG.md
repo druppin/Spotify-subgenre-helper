@@ -5,6 +5,10 @@ install steps are on the [Releases page](https://github.com/druppin/Spotify-subg
 
 ## [Unreleased]
 
+### Added
+- **Background song info**: while the app is open and idle, it looks up Last.fm, MusicBrainz and audio info for your library's songs (untagged ones first) and saves it, so generating their genres later is faster. Turn it off in Settings → Display.
+- **Fetch info** in the Generate genres window: saves the info for a playlist's untagged songs without asking the AI, running alongside a genre run so the lookups get ahead of the analyzing.
+
 ### Changed
 - **Flows**: running a flow now also removes songs from its playlist that aren't in any of its sources, including songs added by hand. Before, it only removed songs it had added itself.
 

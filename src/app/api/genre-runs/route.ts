@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getValidAccessToken } from "@/lib/spotify/auth";
 import { spotifyErrorResponse } from "@/lib/spotify/routeError";
 import { summarizeTrackById } from "@/lib/trackSummary";
+import { buildTrackContext } from "@/lib/context";
+import { SpotifyClient } from "@/lib/spotify/client";
 
 /*
  * Bulk genre generation as one streamed request. Browsers open at most 6
@@ -31,8 +33,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 /**
- * Body: { runId, trackIds, concurrency, refresh, regenerate }. regenerate asks
- * the AI again, replacing saved tags. refresh looks each song up again,
+ * Body: { runId, trackIds, concurrency, refresh, regenerate, metadataOnly }.
+ * regenerate asks the AI again, replacing saved tags. metadataOnly saves each
+ * song's metadata without asking the AI, answering {lookupFailed} per song. refresh looks each song up again,
  * pulling the latest MusicBrainz data instead of what's saved. Responds with
  * newline-delimited
  * JSON: {"id","started":true} when a song starts, {"id","step"} as each of
@@ -40,7 +43,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  * summary route would have returned, and finally {"done":true}.
  */
 export async function POST(request: NextRequest) {
-  const { runId, trackIds, concurrency, refresh, regenerate } = await request.json();
+  const { runId, trackIds, concurrency, refresh, regenerate, metadataOnly } = await request.json();
   if (typeof runId !== "string" || !Array.isArray(trackIds)) {
     return NextResponse.json({ error: "runId and trackIds are required" }, { status: 400 });
   }
@@ -70,6 +73,14 @@ export async function POST(request: NextRequest) {
           const id = String(trackIds[next++]);
           send({ id, started: true });
           try {
+            if (metadataOnly === true) {
+              const { lookupFailed } = await withTimeout(
+                buildTrackContext(id, new SpotifyClient(accessToken), (step) => send({ id, step }), refresh === true),
+                SONG_TIMEOUT_MS
+              );
+              send({ id, status: 200, body: { lookupFailed } });
+              continue;
+            }
             const res = await withTimeout(
               summarizeTrackById(id, regenerate === true, {
                 accessToken,

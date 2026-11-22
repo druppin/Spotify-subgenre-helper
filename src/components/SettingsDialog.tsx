@@ -760,7 +760,7 @@ function BarSample() {
 
 /** How the app looks on this computer. Applies as soon as it's picked. */
 function DisplaySection() {
-  const { theme, confidence } = useDisplayPrefs();
+  const { theme, confidence, prefetch } = useDisplayPrefs();
   return (
     <Section title="Display">
       <Segmented<ConfidenceDisplay>
@@ -784,6 +784,19 @@ function DisplaySection() {
           { value: "dark", label: "Dark" },
         ]}
       />
+      <Segmented<"on" | "off">
+        label="Fetch song info in the background"
+        value={prefetch ? "on" : "off"}
+        onChange={(value) => setDisplayPrefs({ prefetch: value === "on" })}
+        options={[
+          { value: "on", label: "On" },
+          { value: "off", label: "Off" },
+        ]}
+      />
+      <p className="text-xs text-muted">
+        While the app is open and idle, looks up Last.fm, MusicBrainz and audio info for your library&apos;s songs,
+        untagged ones first, so generating genres for them later is faster. No AI requests.
+      </p>
     </Section>
   );
 }

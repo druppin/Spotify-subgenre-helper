@@ -6,6 +6,7 @@ import { Dashboard } from "./Dashboard";
 import { LostTracksView } from "./LostTracksView";
 import { FlowsView } from "./FlowsView";
 import { SettingsDialog } from "./SettingsDialog";
+import { BackgroundPrefetch } from "./BackgroundPrefetch";
 import { PromptLabView } from "./PromptLabView";
 import type { OrganizeStats } from "@/lib/organizeLog";
 
@@ -140,6 +141,7 @@ export function AppShell() {
   return (
     <PlayerProvider>
       <SettingsDialog dialogRef={settingsRef} />
+      <BackgroundPrefetch />
       {blockedUntil && (
         <div className="fixed inset-x-0 bottom-0 z-50 bg-band px-4 py-2 text-center text-sm text-danger">
           Spotify has blocked this app&apos;s requests until{" "}
