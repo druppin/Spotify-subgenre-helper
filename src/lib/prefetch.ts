@@ -10,9 +10,11 @@ import type { SpotifyClient } from "@/lib/spotify/client";
  * Spotify details are saved, so it never sends Spotify a request.
  */
 
-// Songs whose lookup failed since the server started: not retried until a
-// restart, so one bad song can't be looked up over and over.
-const failed = new Set<string>();
+// When each song's lookup last failed. Most failures are a source timing out
+// or rate limiting, so it's tried again later, but not over and over.
+const RETRY_AFTER_MS = 60 * 60_000;
+const failedAt = new Map<string, number>();
+const failedRecently = (id: string) => Date.now() - (failedAt.get(id) ?? 0) < RETRY_AFTER_MS;
 let running = false;
 
 /** Library songs, untagged first. */
@@ -40,7 +42,7 @@ export async function prefetchContexts(spotify: SpotifyClient, budgetMs: number)
   running = true;
   try {
     const todo: string[] = [];
-    for (const id of librarySongs()) if (!failed.has(id) && !(await hasSavedContext(id))) todo.push(id);
+    for (const id of librarySongs()) if (!failedRecently(id) && !(await hasSavedContext(id))) todo.push(id);
     const deadline = Date.now() + budgetMs;
     let fetched = 0;
     for (const id of todo) {
@@ -48,9 +50,10 @@ export async function prefetchContexts(spotify: SpotifyClient, budgetMs: number)
       if (Date.now() >= deadline) break;
       try {
         const { lookupFailed } = await buildTrackContext(id, spotify);
-        if (lookupFailed) failed.add(id);
+        if (lookupFailed) failedAt.set(id, Date.now());
+        else failedAt.delete(id);
       } catch {
-        failed.add(id);
+        failedAt.set(id, Date.now());
       }
       fetched++;
     }
