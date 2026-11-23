@@ -241,6 +241,47 @@ CREATE TABLE IF NOT EXISTS tag_snapshots (
   tags TEXT NOT NULL
 );
 
+-- Artist digging (see artists.ts): saved artists, their releases, and
+-- which songs are on each release (the songs themselves go in tracks).
+CREATE TABLE IF NOT EXISTS artists (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  image TEXT,
+  added_at INTEGER NOT NULL,
+  -- When the list of releases was last fetched; null until the first time.
+  releases_checked_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS artist_releases (
+  id TEXT PRIMARY KEY,
+  artist_id TEXT NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  -- album, single (singles and EPs) or compilation
+  album_type TEXT NOT NULL,
+  release_date TEXT,
+  image TEXT,
+  total_tracks INTEGER,
+  -- When the release was first opened; null while unseen.
+  seen_at INTEGER,
+  -- When its songs were fetched; null until then.
+  tracks_fetched_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS artist_releases_artist ON artist_releases(artist_id);
+CREATE TABLE IF NOT EXISTS release_tracks (
+  release_id TEXT NOT NULL REFERENCES artist_releases(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  track_uri TEXT NOT NULL REFERENCES tracks(uri),
+  PRIMARY KEY (release_id, position)
+);
+CREATE INDEX IF NOT EXISTS release_tracks_uri ON release_tracks(track_uri);
+-- Last.fm play counts, looked up once per song. Both null when Last.fm
+-- doesn't know the song.
+CREATE TABLE IF NOT EXISTS lastfm_plays (
+  track_uri TEXT PRIMARY KEY,
+  playcount INTEGER,
+  listeners INTEGER,
+  checked_at INTEGER NOT NULL
+);
+
 CREATE VIEW IF NOT EXISTS place_songs AS
 SELECT p.id AS place_id, p.name AS place_name, pt.position, pt.added_at,
        t.uri, t.id, t.name,
@@ -284,7 +325,7 @@ const ADDED_COLUMNS: { table: string; column: string; declaration: string }[] = 
 const LATE_INDEXES = "CREATE INDEX IF NOT EXISTS tracks_base_title ON tracks(base_title);";
 // Bumped whenever the schema changes, so a dev server's open connection
 // picks the change up without a restart.
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 
 interface DbState {
   path: string;

@@ -76,3 +76,35 @@ export async function getArtistInfo(
   const bioSummary = rawSummary ? stripHtml(rawSummary) : null;
   return { tags, bioSummary, mbid: body.artist.mbid || null };
 }
+
+// Last.fm allows about 5 requests a second; play count lookups run a whole
+// release at a time, so they queue at least this far apart.
+const PLAYS_SPACING_MS = 250;
+let playsQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * A song's Last.fm play count and listener count; null when Last.fm doesn't
+ * know it or the lookup failed (onFailure tells the two apart).
+ */
+export function getTrackPlays(
+  artist: string,
+  track: string,
+  onFailure?: () => void
+): Promise<{ playcount: number; listeners: number } | null> {
+  const lookup = playsQueue.then(async () => {
+    const body = await call<{ track?: { playcount?: string; listeners?: string } }>(
+      { method: "track.getInfo", artist, track, autocorrect: "1" },
+      onFailure
+    );
+    await new Promise((resolve) => setTimeout(resolve, PLAYS_SPACING_MS));
+    if (!body?.track) return null;
+    return { playcount: Number(body.track.playcount) || 0, listeners: Number(body.track.listeners) || 0 };
+  });
+  playsQueue = lookup.catch(() => {});
+  return lookup;
+}
+
+/** Whether a Last.fm API key is set, so play counts can be looked up. */
+export function hasLastfmKey(): boolean {
+  return Boolean(apiKey());
+}

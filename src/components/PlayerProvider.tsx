@@ -25,7 +25,8 @@ export interface SpotifyPlayerTrack {
   // null for a local file.
   id: string | null;
   name: string;
-  artists: { name: string }[];
+  // uri is "spotify:artist:<id>".
+  artists: { name: string; uri: string }[];
   album: { name: string; images: { url: string }[] };
   duration_ms: number;
   // Set when Spotify "relinked" the requested track to a different version

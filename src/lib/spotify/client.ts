@@ -52,6 +52,15 @@ export interface SpotifyTrack {
   explicit: boolean;
 }
 
+export interface SpotifyRelease {
+  id: string;
+  name: string;
+  album_type: string;
+  release_date: string;
+  images: SpotifyImage[];
+  total_tracks: number;
+}
+
 export interface SpotifyPlaylistTrackItem {
   added_at: string;
   track: SpotifyTrack | null;
@@ -436,6 +445,40 @@ export class SpotifyClient {
       page = page.next ? await this.request<TrackPage>(page.next.replace(API_BASE, "")) : null;
     }
     return tracks;
+  }
+
+  async searchArtists(query: string): Promise<{ id: string; name: string; images: SpotifyImage[] }[]> {
+    const body = await this.request<{ artists: { items: { id: string; name: string; images: SpotifyImage[] }[] } }>(
+      `/search?type=artist&limit=10&q=${encodeURIComponent(query)}`
+    );
+    return body.artists.items;
+  }
+
+  /**
+   * The artist credited on a song by this name, with their photos; null if
+   * none is. One request when the artist's id is known, two when not.
+   */
+  async findTrackArtist(
+    trackId: string,
+    name: string,
+    knownId?: string
+  ): Promise<{ id: string; name: string; images: SpotifyImage[] } | null> {
+    if (knownId) return this.request(`/artists/${knownId}`);
+    const track = await this.request<{ artists: { id: string; name: string }[] }>(`/tracks/${trackId}`);
+    const credited = track.artists.find((a) => a.name.toLowerCase() === name.toLowerCase());
+    return credited ? this.request(`/artists/${credited.id}`) : null;
+  }
+
+  /** An artist's own releases (not ones they only appear on), as Spotify lists them. Pages of 10: Spotify answers "Invalid limit" to more. */
+  async getArtistReleases(artistId: string): Promise<SpotifyRelease[]> {
+    const releases: SpotifyRelease[] = [];
+    let url: string | null = `/artists/${artistId}/albums?include_groups=album,single,compilation&limit=10`;
+    while (url) {
+      const page: { items: (SpotifyRelease | null)[]; next: string | null } = await this.request(url);
+      releases.push(...page.items.filter((item): item is SpotifyRelease => item !== null));
+      url = page.next ? page.next.replace(API_BASE, "") : null;
+    }
+    return releases;
   }
 
   /** The best match's id for a song, or null. Prefers a result credited to `artist`. */

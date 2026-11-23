@@ -6,6 +6,7 @@ install steps are on the [Releases page](https://github.com/druppin/Spotify-subg
 ## [Unreleased]
 
 ### Added
+- **Artists**: a saved list of artists to dig through. Each artist's releases are listed newest first as albums, singles and compilations, with opened ones marked seen. A release's songs show whether they're already in your library, which other releases have them, and Last.fm play counts (with a Last.fm key). Songs with few plays next to the artist's others, tagged with subgenres you like, are marked as hidden gems. A + next to each artist in the subgenre sorter adds them to the list.
 - **Background song info**: while the app is open and idle, it looks up Last.fm, MusicBrainz and audio info for your library's songs (untagged ones first) and saves it, so generating their genres later is faster. Turn it off in Settings → Display.
 - **Fetch info** in the Generate genres window: saves the info for a playlist's untagged songs without asking the AI, running alongside a genre run so the lookups get ahead of the analyzing.
 

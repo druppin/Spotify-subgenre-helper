@@ -9,8 +9,81 @@ import { TrackDataPanel } from "./TrackDataPanel";
 import { ConfidenceMeter, GenreChips, GenreTagEditor, saveGenreTags, type SavedGenres } from "./GenreTagEditor";
 import { SeekBar } from "./SeekBar";
 import { TrackChat } from "./TrackChat";
-import { NextIcon, PauseIcon, PlayIcon, PreviousIcon, VolumeIcon } from "./Icons";
+import { CheckIcon, NextIcon, PauseIcon, PlayIcon, PlusIcon, PreviousIcon, VolumeIcon } from "./Icons";
 import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
+
+/** The song's artists, each with a button putting them on the Artists list. */
+function TrackArtists({ trackId, names }: { trackId: string; names: string[] }) {
+  const [saved, setSaved] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // The player knows the artists' ids for the song it's on, saving a lookup.
+  const { currentTrack } = usePlayer();
+  const playing = currentTrack?.id === trackId || currentTrack?.linked_from?.uri === `spotify:track:${trackId}`;
+  const playerArtistId = (name: string) =>
+    playing ? currentTrack?.artists.find((a) => a.name === name)?.uri?.split(":")[2] : undefined;
+  useEffect(() => {
+    let cancelled = false;
+    // Asked again for each song (a local lookup), so removals on the Artists tab show.
+    fetch("/api/artists")
+      .then((res) => res.json())
+      .then((body: { artists: { name: string }[] }) => {
+        if (!cancelled) setSaved(new Set(body.artists.map((a) => a.name.toLowerCase())));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [trackId]);
+
+  const add = async (name: string) => {
+    setBusy(name);
+    setError(null);
+    try {
+      const res = await fetch("/api/artists", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trackId, name, artistId: playerArtistId(name) }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      const names = new Set<string>(body.artists.map((a: { name: string }) => a.name.toLowerCase()));
+      setSaved(names);
+      window.dispatchEvent(new Event("artists-changed"));
+    } catch (err) {
+      setError(`Couldn't add ${name}: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <>
+      {names.map((name, i) => {
+        const isSaved = saved.has(name.toLowerCase());
+        return (
+          <span key={`${name}-${i}`}>
+            {i > 0 && ", "}
+            {name}
+            <button
+              type="button"
+              onClick={() => add(name)}
+              disabled={isSaved || busy !== null || !trackId}
+              aria-label={isSaved ? `${name} is on your Artists list` : `Add ${name} to your Artists list`}
+              title={isSaved ? "On your Artists list" : "Add to your Artists list"}
+              className={`ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full align-[-3px] ${
+                isSaved ? "text-ok" : "text-faint hover:bg-raised hover:text-ink disabled:opacity-50"
+              }`}
+            >
+              {isSaved ? <CheckIcon size={12} /> : <PlusIcon size={12} className={busy === name ? "animate-pulse" : undefined} />}
+            </button>
+          </span>
+        );
+      })}
+      {error && <span className="block text-xs text-danger">{error}</span>}
+    </>
+  );
+}
 
 interface Props {
   track: SpotifyTrack | null;
@@ -306,7 +379,7 @@ export function NowPlayingPanel({
       <div>
         <h1 className="font-narrow text-4xl font-bold leading-tight">{track.name}</h1>
         <p className="mt-0.5 text-[15px] text-muted">
-          {track.artists.map((a) => a.name).join(", ")}
+          <TrackArtists trackId={track.id} names={track.artists.map((a) => a.name)} />
           <ReleaseYear uri={track.uri} albumDate={track.album.release_date} />
         </p>
       </div>

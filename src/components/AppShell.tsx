@@ -5,6 +5,7 @@ import { PlayerProvider } from "./PlayerProvider";
 import { Dashboard } from "./Dashboard";
 import { LostTracksView } from "./LostTracksView";
 import { FlowsView } from "./FlowsView";
+import { ArtistsView } from "./ArtistsView";
 import { SettingsDialog } from "./SettingsDialog";
 import { BackgroundPrefetch } from "./BackgroundPrefetch";
 import { PromptLabView } from "./PromptLabView";
@@ -14,6 +15,7 @@ const ALL_TABS = [
   { id: "subgenres", label: "Subgenre sorter" },
   { id: "lost", label: "My library" },
   { id: "flows", label: "Flows" },
+  { id: "artists", label: "Artists" },
   { id: "lab", label: "Prompt lab" },
 ] as const;
 type TabId = (typeof ALL_TABS)[number]["id"];
@@ -162,6 +164,11 @@ export function AppShell() {
       {visited.has("flows") && (
         <div className={activeTab === "flows" ? "contents" : "hidden"}>
           <FlowsView tabs={tabs} />
+        </div>
+      )}
+      {visited.has("artists") && (
+        <div className={activeTab === "artists" ? "contents" : "hidden"}>
+          <ArtistsView tabs={tabs} />
         </div>
       )}
       {visited.has("lab") && (
