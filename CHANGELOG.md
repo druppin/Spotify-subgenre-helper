@@ -15,6 +15,7 @@ install steps are on the [Releases page](https://github.com/druppin/Spotify-subg
 
 ### Fixed
 - The app no longer stalls while the sound model listens to new songs in your music folder: listening runs on its own thread instead of the server's main one.
+- The subgenre sorter no longer redraws the whole page every second while a song plays; only the seek bar follows the song's position.
 
 ## [1.4.0] - 2026-11-18
 

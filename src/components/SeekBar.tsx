@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { usePlayer } from "./PlayerProvider";
+import { usePlayer, usePlayerPosition } from "./PlayerProvider";
 
 export function formatMs(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000);
@@ -12,7 +12,8 @@ export function formatMs(ms: number): string {
 
 /** The playing song's position, with a bar to scrub through it. */
 export function SeekBar({ className = "", disabled = false }: { className?: string; disabled?: boolean }) {
-  const { ready, position, duration, seek } = usePlayer();
+  const { ready, seek } = usePlayer();
+  const { position, duration } = usePlayerPosition();
   // Where the seek bar is while it's being dragged. Each change event would
   // otherwise be its own seek request to Spotify — dozens per drag — so the
   // bar moves locally and one seek goes out when it's let go.

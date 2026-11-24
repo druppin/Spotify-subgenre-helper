@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -57,8 +58,6 @@ interface PlayerContextValue {
   ready: boolean;
   isPaused: boolean;
   currentUri: string | null;
-  position: number;
-  duration: number;
   volume: number;
   playbackError: string | null;
   playTrack: (uri: string) => Promise<void>;
@@ -77,6 +76,9 @@ interface PlayerContextValue {
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
+// The playing song's position, which ticks every second: kept apart so only
+// what shows it (the seek bar) re-renders, not everything using the player.
+const PlayerPositionContext = createContext<{ position: number; duration: number }>({ position: 0, duration: 0 });
 
 // The Web Playback SDK calls getOAuthToken on its own schedule, and
 // playTrack calls this on every attempt — uncached, that's enough
@@ -448,30 +450,37 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     trackEndHandlerRef.current = handler;
   }, []);
 
+  const value = useMemo(
+    () => ({
+      ready,
+      isPaused,
+      currentUri,
+      volume,
+      playbackError,
+      playTrack,
+      playContext,
+      skip,
+      currentTrack,
+      contextUri,
+      togglePlay,
+      seek,
+      setVolume,
+      onTrackEnd,
+    }),
+    [ready, isPaused, currentUri, volume, playbackError, playTrack, playContext, skip, currentTrack, contextUri, togglePlay, seek, setVolume, onTrackEnd]
+  );
+  const positionValue = useMemo(() => ({ position, duration }), [position, duration]);
+
   return (
-    <PlayerContext.Provider
-      value={{
-        ready,
-        isPaused,
-        currentUri,
-        position,
-        duration,
-        volume,
-        playbackError,
-        playTrack,
-        playContext,
-        skip,
-        currentTrack,
-        contextUri,
-        togglePlay,
-        seek,
-        setVolume,
-        onTrackEnd,
-      }}
-    >
-      {children}
+    <PlayerContext.Provider value={value}>
+      <PlayerPositionContext.Provider value={positionValue}>{children}</PlayerPositionContext.Provider>
     </PlayerContext.Provider>
   );
+}
+
+/** Where the playing song is, and how long it is (ms). */
+export function usePlayerPosition() {
+  return useContext(PlayerPositionContext);
 }
 
 export function usePlayer(): PlayerContextValue {
