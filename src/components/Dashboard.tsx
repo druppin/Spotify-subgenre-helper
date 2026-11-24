@@ -22,6 +22,20 @@ function loadSourceSort(): SourceSort {
   return "playlist";
 }
 
+// Where the user got to in each source playlist, per order: the furthest
+// song reached, by URI. Playlist ID → order → track URI.
+type Bookmarks = Record<string, Partial<Record<SourceSort, string>>>;
+const BOOKMARKS_STORAGE_KEY = "sorter.bookmarks";
+
+function loadBookmarks(): Bookmarks {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BOOKMARKS_STORAGE_KEY) ?? "{}");
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
 const AI_OFF_STORAGE_KEY = "sorter.aiOff";
 
 function loadAiOff(): boolean {
@@ -137,6 +151,11 @@ export function Dashboard({ tabs }: { tabs: ReactNode }) {
   }, []);
   // Read by the playlist load without making the sort a reason to reload.
   const sourceSortRef = useRef(sourceSort);
+  const [bookmarks, setBookmarks] = useState<Bookmarks>(loadBookmarks);
+  const bookmarksRef = useRef(bookmarks);
+  useEffect(() => {
+    bookmarksRef.current = bookmarks;
+  }, [bookmarks]);
   // Average tag confidence per source track ID.
   const [confidences, setConfidences] = useState<Record<string, number | null>>({});
   // The source playlist's own order, to go back to from a confidence sort.
@@ -282,6 +301,10 @@ export function Dashboard({ tabs }: { tabs: ReactNode }) {
         if (resume && resume.playlistId === sourcePlaylistId) {
           const found = items.findIndex((item) => item.track?.uri === resume.uri);
           index = found >= 0 ? found : Math.min(resume.index, Math.max(items.length - 1, 0));
+        } else if (sourcePlaylistId) {
+          // A playlist picked again opens where the user got to in it.
+          const marked = bookmarksRef.current[sourcePlaylistId]?.[sourceSortRef.current];
+          index = Math.max(items.findIndex((item) => item.track?.uri === marked), 0);
         }
         setSourceTracksError(null);
         setSourceTracks(items);
@@ -297,6 +320,27 @@ export function Dashboard({ tabs }: { tabs: ReactNode }) {
 
   const currentTrack = sourceTracks[currentIndex]?.track ?? null;
 
+  const bookmarkUri = sourcePlaylistId && !listening ? bookmarks[sourcePlaylistId]?.[sourceSort] : undefined;
+  const bookmarkIndex = bookmarkUri ? sourceTracks.findIndex((item) => item.track?.uri === bookmarkUri) : -1;
+  // The bookmark only moves forward, so stepping back to check a song keeps
+  // it; if its song has left the list, wherever the user is takes over.
+  const moveBookmark =
+    currentTrack !== null &&
+    sourcePlaylistId !== null &&
+    !listening &&
+    currentTrack.uri !== bookmarkUri &&
+    (bookmarkIndex < 0 || currentIndex > bookmarkIndex);
+  if (moveBookmark) {
+    setBookmarks((prev) => ({ ...prev, [sourcePlaylistId]: { ...prev[sourcePlaylistId], [sourceSort]: currentTrack.uri } }));
+  }
+  useEffect(() => {
+    try {
+      localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(bookmarks));
+    } catch {
+      // Not remembering is fine.
+    }
+  }, [bookmarks]);
+
   // Re-sorts right away, staying on the same song.
   const changeSourceSort = (sort: SourceSort) => {
     setSourceSort(sort);
@@ -308,8 +352,11 @@ export function Dashboard({ tabs }: { tabs: ReactNode }) {
     }
     const sorted = sortTracks(sourceTracks, sort, confidences, playlistOrderRef.current);
     const current = sourceTracks[currentIndex];
+    // Picks up where the user got to in this order, if they've been through it.
+    const marked = sourcePlaylistId ? bookmarks[sourcePlaylistId]?.[sort] : undefined;
+    const markedIndex = marked ? sorted.findIndex((item) => item.track?.uri === marked) : -1;
     setSourceTracks(sorted);
-    setCurrentIndex(Math.max(sorted.indexOf(current), 0));
+    setCurrentIndex(markedIndex >= 0 ? markedIndex : Math.max(sorted.indexOf(current), 0));
   };
 
   // Keeps a song's score current after it's scored or its tags are edited.
@@ -643,6 +690,7 @@ export function Dashboard({ tabs }: { tabs: ReactNode }) {
             confidences={confidences}
             sort={sourceSort}
             onSortChange={changeSourceSort}
+            bookmarkIndex={bookmarkIndex}
             listening={listening}
           />
         </div>

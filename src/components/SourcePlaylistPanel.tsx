@@ -2,7 +2,7 @@
 
 import type { SpotifyPlaylistTrackItem } from "@/lib/spotify/client";
 import { ConfidenceMeter } from "./GenreTagEditor";
-import { CheckIcon } from "./Icons";
+import { BookmarkIcon, CheckIcon } from "./Icons";
 
 export type SourceSort = "playlist" | "least-confident" | "most-confident";
 
@@ -17,6 +17,8 @@ interface Props {
   confidences: Record<string, number | null>;
   sort: SourceSort;
   onSortChange: (sort: SourceSort) => void;
+  // The furthest song reached in this order, or -1.
+  bookmarkIndex?: number;
   // A playlist the app can't read the songs of: it plays instead, and the
   // list holds the songs heard so far.
   listening?: boolean;
@@ -33,6 +35,7 @@ export function SourcePlaylistPanel({
   sort,
   onSortChange,
   listening = false,
+  bookmarkIndex = -1,
 }: Props) {
   const scored = tracks.filter((item) => item.track && (confidences[item.track.id] ?? null) !== null).length;
 
@@ -40,6 +43,16 @@ export function SourcePlaylistPanel({
     <div className="flex h-full flex-col overflow-hidden">
       <div className="mb-2 flex items-center justify-between gap-2 px-3 pt-3">
         <h2 className="font-narrow text-base font-bold">{listening ? "Heard so far" : "Source playlist"}</h2>
+        {bookmarkIndex >= 0 && bookmarkIndex !== currentIndex && (
+          <button
+            type="button"
+            onClick={() => onSelect(bookmarkIndex)}
+            title="Go to the furthest song you've reached in this order"
+            className="ml-auto inline-flex flex-shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-raised hover:text-ink"
+          >
+            <BookmarkIcon size={12} filled /> Back to bookmark
+          </button>
+        )}
         {!listening && (
           <select
             value={sort}
@@ -107,6 +120,12 @@ export function SourcePlaylistPanel({
                     </div>
                   )}
                 </div>
+                {index === bookmarkIndex && (
+                  <span className="flex-shrink-0 text-band" title="Your bookmark: the furthest you've got in this order">
+                    <BookmarkIcon size={14} filled />
+                    <span className="sr-only">Bookmark</span>
+                  </span>
+                )}
                 {confidence !== null && <ConfidenceMeter score={confidence} width={48} stacked />}
                 {inOtherPlaylists > 0 && (
                   <span
