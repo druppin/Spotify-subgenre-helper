@@ -175,6 +175,13 @@ export function Dashboard({ tabs }: { tabs: ReactNode }) {
   const sourceRemovable = playlists.find((p) => p.id === sourcePlaylistId)?.canModify === true;
   const listenContext = sourcePlaylistId ? `spotify:playlist:${sourcePlaylistId}` : null;
   const [heardUri, setHeardUri] = useState<string | null>(null);
+  // The source restored from last time doesn't start playing on its own:
+  // it waits for Play (or a click on a song). Picking a source still plays it.
+  const [heldSourceId, setHeldSourceId] = useState<string | null>(initialSession.sourcePlaylistId);
+  // Once another source is picked, coming back to this one plays it too.
+  if (heldSourceId !== null && heldSourceId !== sourcePlaylistId) setHeldSourceId(null);
+  const held = heldSourceId !== null;
+  const startPlayback = useCallback(() => setHeldSourceId(null), []);
   // Spotify doesn't always say what it's playing from; only a song from
   // somewhere else is left out.
   const fromListenContext = contextUri === null || contextUri === listenContext;
@@ -190,10 +197,10 @@ export function Dashboard({ tabs }: { tabs: ReactNode }) {
   }
 
   useEffect(() => {
-    if (listening && ready && listenContext) {
+    if (listening && ready && listenContext && !held) {
       playContext(listenContext).catch((err) => console.error(err));
     }
-  }, [listening, ready, listenContext, playContext]);
+  }, [listening, ready, listenContext, playContext, held]);
 
   useEffect(() => {
     // Cached membership for every playlist, refreshing only the starred
@@ -411,11 +418,11 @@ export function Dashboard({ tabs }: { tabs: ReactNode }) {
   // Waits for the player to be ready: a restored session loads its source
   // playlist's tracks before the Web Playback SDK has connected.
   useEffect(() => {
-    if (currentTrack && ready && !listening) {
+    if (currentTrack && ready && !listening && !held) {
       console.debug("[skip] current track effect → playTrack", currentTrack.uri, currentTrack.name);
       playTrack(currentTrack.uri).catch((err) => console.error(err));
     }
-  }, [currentTrack, ready, listening, playTrack]);
+  }, [currentTrack, ready, listening, playTrack, held]);
 
   const togglePin = useCallback((playlistId: string) => {
     setPinnedIds((prev) =>
@@ -499,6 +506,7 @@ export function Dashboard({ tabs }: { tabs: ReactNode }) {
   const selectTrack = useCallback(
     (clickedIndex: number) => {
       if (clickedIndex === currentIndex) return;
+      startPlayback();
       const uri = sourceTracks[clickedIndex]?.track?.uri;
       if (listening) {
         if (uri && listenContext) playContext(listenContext, uri).catch((err) => console.error(err));
@@ -511,7 +519,7 @@ export function Dashboard({ tabs }: { tabs: ReactNode }) {
       const adjusted = hadPending && clickedIndex > currentIndex ? clickedIndex - 1 : clickedIndex;
       setCurrentIndex(Math.max(Math.min(adjusted, tracks.length - 1), 0));
     },
-    [listening, listenContext, playContext, sourceTracks, sourcePlaylistId, currentIndex, pendingRemovalUri, flushPendingRemoval]
+    [listening, listenContext, playContext, sourceTracks, sourcePlaylistId, currentIndex, pendingRemovalUri, flushPendingRemoval, startPlayback]
   );
 
   const selectSourcePlaylist = useCallback(
@@ -720,7 +728,21 @@ export function Dashboard({ tabs }: { tabs: ReactNode }) {
               canGoPrevious={listening || currentIndex > 0}
               canGoNext={listening || currentIndex < sourceTracks.length - 1 || pendingRemovalUri !== null}
               onConfidenceChange={handleConfidenceChange}
-              emptyText={listening ? "Starting the playlist…" : undefined}
+              onStart={held ? startPlayback : undefined}
+              emptyText={
+                listening && held ? (
+                  <button
+                    type="button"
+                    onClick={startPlayback}
+                    disabled={!ready}
+                    className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-ground hover:bg-ink-2 disabled:opacity-50"
+                  >
+                    Play the playlist
+                  </button>
+                ) : listening ? (
+                  "Starting the playlist…"
+                ) : undefined
+              }
               aiOff={aiOff}
             />
           </div>

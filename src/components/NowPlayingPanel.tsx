@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { SpotifyTrack } from "@/lib/spotify/client";
 import type { ShownSummary, TrackContext } from "@/lib/llm/types";
 import type { ReleaseInfo } from "@/lib/releaseInfo";
@@ -97,7 +97,10 @@ interface Props {
   // view): Play starts this song, and the seek bar only works once it has.
   ownPlayback?: boolean;
   // Shown when there's no song.
-  emptyText?: string;
+  emptyText?: ReactNode;
+  // Set while nothing has been played yet: Play calls this instead of
+  // resuming, since there's nothing to resume.
+  onStart?: () => void;
   // Quick sorting: skip the song's lookups, AI summary and chat.
   aiOff?: boolean;
 }
@@ -344,6 +347,7 @@ export function NowPlayingPanel({
   ownPlayback = false,
   emptyText = "Pick a source playlist to start sorting.",
   aiOff = false,
+  onStart,
 }: Props) {
   const { ready, isPaused, currentUri, volume, playbackError, togglePlay, playTrack, setVolume } = usePlayer();
   const [retryNonce, setRetryNonce] = useState(0);
@@ -398,7 +402,7 @@ export function NowPlayingPanel({
               <PreviousIcon size={18} />
             </button>
             <button
-              onClick={() => (isThisPlaying ? togglePlay() : void playTrack(track.uri))}
+              onClick={() => (onStart ? onStart() : isThisPlaying ? togglePlay() : void playTrack(track.uri))}
               disabled={!ready}
               aria-label={isThisPlaying && !isPaused ? "Pause" : "Play"}
               className="flex h-11 w-11 items-center justify-center rounded-full bg-ink text-ground hover:bg-ink-2 disabled:opacity-50"
