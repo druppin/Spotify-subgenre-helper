@@ -3,11 +3,12 @@ import { existsSync, watch, type FSWatcher } from "fs";
 import { mkdir, readdir, rename, stat, writeFile } from "fs/promises";
 import path from "path";
 import { promisify } from "util";
+import { Worker } from "worker_threads";
 import { DATA_DIR } from "@/lib/dataDir";
 import { sql, transaction } from "@/lib/db";
 import { dipsFromSlices, mixDensity, spotifyIdFromTag, type AudioMeasures, type MixDensity } from "@/lib/mixDensity";
 import { getSetting } from "@/lib/settings";
-import { EMBEDDING_SIZE, melPatches, PATCH_FRAMES, PATCH_SIZE, soundsLike, type SoundsLike } from "@/lib/soundsLike";
+import { soundsLike, type SoundsLike } from "@/lib/soundsLike";
 
 /*
  * Mix density from the user's own audio files. A scan walks the music
@@ -28,7 +29,6 @@ const PARALLEL = 2;
 const MODEL_URL = "https://essentia.upf.edu/models/feature-extractors/discogs-effnet/discogs-effnet-bsdynamic-1.onnx";
 const MODEL_PATH = path.join(DATA_DIR, "models", "discogs-effnet-bsdynamic-1.onnx");
 // Patches per model run.
-const BATCH = 32;
 // How long the folder must stay still before a watched change is scanned,
 // so a download or a batch of new files is scanned once, whole.
 const SETTLE_MS = 10_000;
@@ -45,12 +45,17 @@ export interface LocalAudioProgress {
   error: string | null;
 }
 
+type Waiting = { resolve: (embedding: Float32Array | null) => void; reject: (err: Error) => void };
+
 // On globalThis so the status route sees the job the scan route started.
 const holder = globalThis as typeof globalThis & {
   __localAudio?: {
     progress: LocalAudioProgress;
     ffmpeg?: boolean;
-    model?: Promise<import("onnxruntime-web").InferenceSession>;
+    // The thread the sound model listens on (embedWorker.ts), and its
+    // unanswered requests by id. Kept here with it, so a reloaded module
+    // still gets the answers to requests sent before.
+    listener?: { worker: Worker; waiting: Map<number, Waiting>; nextId: number };
     watched?: { folder: string; watcher: FSWatcher };
     settleTimer?: NodeJS.Timeout;
   };
@@ -277,11 +282,38 @@ async function fetchSoundModel() {
   await rename(`${MODEL_PATH}.part`, MODEL_PATH);
 }
 
-function soundModel() {
-  state.model ??= import("onnxruntime-web").then((ort) => ort.InferenceSession.create(MODEL_PATH));
-  // A failed load is tried again next time.
-  state.model.catch(() => (state.model = undefined));
-  return state.model;
+function listener() {
+  if (state.listener) return state.listener;
+  const worker = new Worker(new URL("./embedWorker.ts", import.meta.url), { workerData: { modelPath: MODEL_PATH } });
+  const thread = { worker, waiting: new Map<number, Waiting>(), nextId: 0 };
+  worker.on("message", ({ id, embedding, error }: { id: number; embedding?: Float32Array | null; error?: string }) => {
+    const request = thread.waiting.get(id);
+    thread.waiting.delete(id);
+    if (error !== undefined) request?.reject(new Error(error));
+    else request?.resolve(embedding ?? null);
+  });
+  // A crashed thread fails what it was doing; the next song starts a new one.
+  const fail = (err: Error) => {
+    if (state.listener === thread) state.listener = undefined;
+    for (const request of thread.waiting.values()) request.reject(err);
+    thread.waiting.clear();
+  };
+  worker.on("error", fail);
+  worker.on("exit", (code) => fail(new Error(`The listening thread stopped (exit code ${code}).`)));
+  // Doesn't keep the server running on its own.
+  worker.unref();
+  state.listener = thread;
+  return thread;
+}
+
+/** The sound model's numbers for a whole file (see embedWorker.ts), worked out off the main thread. */
+function embedFile(file: string): Promise<Float32Array | null> {
+  return new Promise((resolve, reject) => {
+    const thread = listener();
+    const id = thread.nextId++;
+    thread.waiting.set(id, { resolve, reject });
+    thread.worker.postMessage({ id, file });
+  });
 }
 
 // Songs measured since the model last listened (a changed file is measured
@@ -299,29 +331,6 @@ async function listenToChanged() {
     sql("UPDATE track_audio SET embedding = ? WHERE track_id = ?").run(blob, row.track_id);
     state.progress.listened++;
   }
-}
-
-/** The sound model's numbers for a whole file, averaged over its patches; null if it's too short. */
-async function embedFile(file: string): Promise<Float32Array | null> {
-  const { stdout } = await run("ffmpeg", ["-nostdin", "-v", "error", "-i", file, "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], {
-    encoding: "buffer",
-    // About 4 MB a minute.
-    maxBuffer: 1024 * 1024 * 1024,
-  });
-  const pcm = new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + stdout.byteLength - (stdout.byteLength % 4)));
-  const { data, count } = melPatches(pcm);
-  if (count === 0) return null;
-  const session = await soundModel();
-  const { Tensor } = await import("onnxruntime-web");
-  const sum = new Float32Array(EMBEDDING_SIZE);
-  for (let start = 0; start < count; start += BATCH) {
-    const n = Math.min(BATCH, count - start);
-    const input = new Tensor("float32", data.subarray(start * PATCH_SIZE, (start + n) * PATCH_SIZE), [n, PATCH_FRAMES, PATCH_SIZE / PATCH_FRAMES]);
-    const { embeddings } = await session.run({ melspectrogram: input });
-    const values = embeddings.data as Float32Array;
-    for (let i = 0; i < values.length; i++) sum[i % EMBEDDING_SIZE] += values[i] / count;
-  }
-  return sum;
 }
 
 /** The playlists of the songs that sound most like this one, if its file has been listened to. */
