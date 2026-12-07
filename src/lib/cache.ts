@@ -123,7 +123,14 @@ export class FileCache<V = unknown> implements Cache<V> {
 // One process-wide cache instance per cache "namespace" (track context, summaries, ...).
 // Kept in a module-level map so Next.js route handlers sharing the same server process
 // reuse the same cache instead of creating a new one per request.
-const namespacedCaches = new Map<string, Cache<unknown>>();
+// On globalThis, like the database, so every route forgets the same copies.
+const cacheHolder = globalThis as typeof globalThis & { __sghCaches?: Map<string, Cache<unknown>> };
+const namespacedCaches = (cacheHolder.__sghCaches ??= new Map<string, Cache<unknown>>());
+
+/** Drops every cache held in memory, so deleted files aren't served or written back. */
+export function forgetCaches() {
+  namespacedCaches.clear();
+}
 
 // The namespace's cache in the active profile's folder. Callers keep what
 // getCache returns, so it looks the profile up again on every call.

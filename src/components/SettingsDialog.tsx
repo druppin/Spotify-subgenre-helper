@@ -758,6 +758,54 @@ function BarSample() {
   );
 }
 
+/** Logs out of Spotify and deletes what the app built from the account (Spotify Developer Policy I.2). */
+function DisconnectSection() {
+  const [error, setError] = useState<string | null>(null);
+
+  const handleDisconnect = async () => {
+    if (
+      !window.confirm(
+        "Disconnect Spotify? This logs you out and deletes everything this profile saved from your account: " +
+          "songs, playlists, genre tags (including ones you edited), AI chats, flows, library API keys and cached " +
+          "lookups. Your settings stay. This can't be undone."
+      )
+    )
+      return;
+    try {
+      await sendJson("/api/auth/disconnect", "POST");
+      window.location.reload();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  return (
+    <Section title="Spotify account">
+      <p className="text-sm text-muted">
+        Disconnecting logs you out and deletes everything this profile saved from your Spotify account. To also take
+        away the app&apos;s access on Spotify&apos;s side, remove it at{" "}
+        <a
+          href="https://www.spotify.com/account/apps/"
+          target="_blank"
+          rel="noreferrer"
+          className="text-ink-2 underline"
+        >
+          spotify.com/account/apps
+        </a>
+        .
+      </p>
+      <button
+        type="button"
+        onClick={handleDisconnect}
+        className="rounded-md border border-danger px-3 py-1 text-sm font-semibold text-danger hover:bg-raised"
+      >
+        Disconnect Spotify
+      </button>
+      {error && <p className="text-sm text-danger">{error}</p>}
+    </Section>
+  );
+}
+
 /** How the app looks on this computer. Applies as soon as it's picked. */
 function DisplaySection() {
   const { theme, confidence, prefetch } = useDisplayPrefs();
@@ -841,6 +889,7 @@ export function SettingsDialog({ dialogRef }: { dialogRef: RefObject<HTMLDialogE
           <div className="space-y-5">
             <DisplaySection />
             <ApiKeysSection />
+            <DisconnectSection />
           </div>
         </div>
       )}
