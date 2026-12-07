@@ -766,8 +766,9 @@ function DisconnectSection() {
     if (
       !window.confirm(
         "Disconnect Spotify? This logs you out and deletes everything this profile saved from your account: " +
-          "songs, playlists, genre tags (including ones you edited), AI chats, flows, library API keys and cached " +
-          "lookups. Your settings stay. This can't be undone."
+          "songs, playlists, genre tags (including ones you edited), AI chats, flows, saved artists, tag snapshots, " +
+          "Prompt Lab test songs and runs, and cached lookups. Your settings, music folder scan, Prompt Lab prompts " +
+          "and library API keys stay. This can't be undone."
       )
     )
       return;

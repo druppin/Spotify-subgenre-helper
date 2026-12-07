@@ -369,12 +369,6 @@ function state(): DbState {
   return current;
 }
 
-/** Closes the database, so its files can be deleted; the next query opens a new one. */
-export function closeDb() {
-  holder.__libraryDb?.db.close();
-  holder.__libraryDb = undefined;
-}
-
 /** A prepared statement, reused across calls with the same SQL. */
 export function sql(text: string): StatementSync {
   const { db, statements } = state();
