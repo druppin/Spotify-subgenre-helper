@@ -108,7 +108,7 @@ async function buildSavedContext(
       ])
     ),
     reported("audio", getAudioFeatures([trackId], onFailure)),
-    reported("musicbrainz", getMusicBrainzInfo(primaryArtistName, track.name, onFailure, refresh)),
+    reported("musicbrainz", getMusicBrainzInfo(track.isrc, primaryArtistName, track.name, onFailure, refresh)),
     getRecordLabel(track.isrc, onFailure),
   ]);
   const { lastfmArtist, lastfmArtistCheck } = checkLastfmArtist(

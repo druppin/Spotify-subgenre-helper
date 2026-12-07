@@ -148,21 +148,30 @@ export function artistIdFor(credits: ArtistCredit[], name: string): string | nul
   return credits.find((c) => foldTitle(c.name) === foldTitle(name))?.id ?? null;
 }
 
+// Searches to try, most exact first: the ISRC names the exact recording
+// (not a remix or cover of it), so names are only searched when it misses.
+function recordingQueries(isrc: string | null, artist: string, trackName: string): string[] {
+  const byName =
+    artist && trackName
+      ? candidateTitles(trackName).map((title) => `recording:${luceneQuote(title)} AND artist:${luceneQuote(artist)}`)
+      : [];
+  return isrc ? [`isrc:${luceneQuote(isrc)}`, ...byName] : byName;
+}
+
 /**
- * MusicBrainz genre votes for a song. Artist and album lookups come from a
- * month-long cache when they can; fresh pulls the latest from MusicBrainz.
+ * MusicBrainz genre votes for a song, found by ISRC or failing that by
+ * artist and title. Artist and album lookups come from a month-long cache
+ * when they can; fresh pulls the latest from MusicBrainz.
  */
 export async function getMusicBrainzInfo(
+  isrc: string | null,
   artist: string,
   trackName: string,
   onFailure?: () => void,
   fresh = false
 ): Promise<MusicBrainzInfo & { credits: ArtistCredit[] }> {
-  if (!artist || !trackName) return { ...EMPTY, credits: [] };
-
   let matches: SearchRecording[] = [];
-  for (const title of candidateTitles(trackName)) {
-    const query = `recording:${luceneQuote(title)} AND artist:${luceneQuote(artist)}`;
+  for (const query of recordingQueries(isrc, artist, trackName)) {
     const search = await get<{ recordings?: SearchRecording[] }>(
       `/recording?limit=10&query=${encodeURIComponent(query)}`,
       onFailure
