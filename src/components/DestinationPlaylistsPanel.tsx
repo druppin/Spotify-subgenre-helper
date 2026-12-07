@@ -7,6 +7,7 @@ import { LIKED_SONGS_PICKER_ENTRY } from "@/lib/library";
 import { PlaylistThumb } from "./PlaylistThumb";
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, StarIcon } from "./Icons";
 import { FAMILY_NAMES, familyMark, familyOf, familyTab, type GenreFamily } from "@/lib/genreFamily";
+import { SpotifyLink } from "./SpotifyLink";
 
 // How far each starred divider's tab sits from the left, staggered like
 // dividers in a record bin.
@@ -276,6 +277,7 @@ export function DestinationPlaylistsPanel({
                         </div>
                         <div className="text-[11.5px] text-muted">{p.tracks?.total ?? "?"} songs</div>
                       </div>
+                      <SpotifyLink uri={`spotify:playlist:${p.id}`} />
                       {addButton(p, false)}
                       {expandButton(p)}
                       {starButton(p)}
@@ -315,6 +317,7 @@ export function DestinationPlaylistsPanel({
                         {p.name}
                       </span>
                       <span className="w-9 flex-shrink-0 text-right text-[11.5px] text-muted">{p.tracks?.total ?? "?"}</span>
+                      <SpotifyLink uri={`spotify:playlist:${p.id}`} />
                       {addButton(p, true)}
                       {expandButton(p)}
                     </div>

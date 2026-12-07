@@ -10,6 +10,7 @@ import { GenreChips } from "./GenreTagEditor";
 import { usePlayer } from "./PlayerProvider";
 import { SongInfoDialog } from "./SongInfoDialog";
 import { CloseIcon, PauseIcon, PlayIcon, RefreshIcon } from "./Icons";
+import { SpotifyLink } from "./SpotifyLink";
 
 async function send<T>(url: string, method = "GET", body?: unknown): Promise<T> {
   const res = await fetch(url, {
@@ -353,7 +354,10 @@ export function ArtistsView({ tabs }: { tabs: ReactNode }) {
                     <span className="h-20 w-20 flex-shrink-0 rounded-full bg-raised" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <h1 className="font-narrow truncate text-2xl font-bold">{artist.name}</h1>
+                    <h1 className="font-narrow flex items-center gap-2 text-2xl font-bold">
+                      <span className="truncate">{artist.name}</span>
+                      <SpotifyLink uri={`spotify:artist:${artist.id}`} />
+                    </h1>
                     <p className="text-xs text-muted">
                       {artist.checkedAt === null
                         ? "Releases not loaded yet"
@@ -460,7 +464,10 @@ export function ArtistsView({ tabs }: { tabs: ReactNode }) {
                     <img src={release.image} alt="" className="h-24 w-24 flex-shrink-0 rounded object-cover" />
                   )}
                   <div className="min-w-0">
-                    <h2 className="font-narrow text-xl font-bold">{release.name}</h2>
+                    <h2 className="font-narrow flex items-center gap-2 text-xl font-bold">
+                      {release.name}
+                      <SpotifyLink uri={`spotify:album:${release.id}`} />
+                    </h2>
                     <p className="text-xs text-muted">
                       {release.releaseDate ?? ""}
                       {lookingUpPlays
@@ -566,6 +573,7 @@ export function ArtistsView({ tabs }: { tabs: ReactNode }) {
                           >
                             Add
                           </button>
+                          <SpotifyLink uri={song.uri} />
                         </li>
                       );
                     })}

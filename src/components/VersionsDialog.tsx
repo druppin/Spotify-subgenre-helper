@@ -9,6 +9,7 @@ import { GenreChips } from "./GenreTagEditor";
 import { CloseIcon, PauseIcon, PlayIcon } from "./Icons";
 import { usePlayer } from "./PlayerProvider";
 import { formatMs, SeekBar } from "./SeekBar";
+import { SpotifyLink } from "./SpotifyLink";
 
 export interface SongVersion {
   uri: string;
@@ -208,6 +209,9 @@ export function VersionsDialog({
                     <div className="min-w-0">
                       <div className="font-semibold leading-snug">{v.details.name}</div>
                       <div className="text-[13px] text-muted">{v.details.artists.join(", ")}</div>
+                      <div className="mt-1.5">
+                        <SpotifyLink uri={v.uri} label />
+                      </div>
                     </div>
                   </div>
 

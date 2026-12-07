@@ -3,6 +3,7 @@
 import type { SpotifyPlaylistTrackItem } from "@/lib/spotify/client";
 import { ConfidenceMeter } from "./GenreTagEditor";
 import { BookmarkIcon, CheckIcon } from "./Icons";
+import { SpotifyLink } from "./SpotifyLink";
 
 export type SourceSort = "playlist" | "least-confident" | "most-confident";
 
@@ -92,10 +93,10 @@ export function SourcePlaylistPanel({
           const inOtherPlaylists = otherPlaylistCounts.get(item.track.uri) ?? 0;
           const confidence = confidences[item.track.id] ?? null;
           return (
-            <li key={`${item.track.id}-${index}`}>
+            <li key={`${item.track.id}-${index}`} className="flex items-center gap-1">
               <button
                 onClick={() => onSelect(index)}
-                className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm ${
+                className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm ${
                   isCurrent ? "bg-raised font-semibold text-ink" : "text-ink hover:bg-panel"
                 }`}
               >
@@ -136,6 +137,7 @@ export function SourcePlaylistPanel({
                   </span>
                 )}
               </button>
+              <SpotifyLink uri={item.track.uri} />
             </li>
           );
         })}

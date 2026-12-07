@@ -11,6 +11,7 @@ import { SeekBar } from "./SeekBar";
 import { TrackChat } from "./TrackChat";
 import { CheckIcon, NextIcon, PauseIcon, PlayIcon, PlusIcon, PreviousIcon, VolumeIcon } from "./Icons";
 import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
+import { SpotifyLink } from "./SpotifyLink";
 
 /** The song's artists, each with a button putting them on the Artists list. */
 function TrackArtists({ trackId, names }: { trackId: string; names: string[] }) {
@@ -386,6 +387,9 @@ export function NowPlayingPanel({
           <TrackArtists trackId={track.id} names={track.artists.map((a) => a.name)} />
           <ReleaseYear uri={track.uri} albumDate={track.album.release_date} />
         </p>
+        <div className="mt-2">
+          <SpotifyLink uri={track.uri} label />
+        </div>
       </div>
 
       <div className="w-full max-w-xl space-y-1.5">

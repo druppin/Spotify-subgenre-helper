@@ -5,6 +5,7 @@ import { LIKED_SONGS_ID, type LibraryTrackDetails } from "@/lib/library";
 import type { StoredTags } from "@/lib/llm/types";
 import { GenreChips, GenreTagEditor } from "./GenreTagEditor";
 import { CloseIcon, PauseIcon, PencilIcon, PlayIcon, RefreshIcon } from "./Icons";
+import { SpotifyLink } from "./SpotifyLink";
 
 // One song as it appears in one place (Liked Songs or an editable playlist).
 // Versions of the same song (see groupSongs) share a songId, so a single in
@@ -426,6 +427,7 @@ export const LibrarySongRow = memo(function LibrarySongRow({
           </div>
           <div className="truncate text-xs text-muted">{row.details.artists.join(", ")}</div>
         </div>
+        <SpotifyLink uri={row.uri} />
         {mode === "lost" && !selectedPlaceId && (
           <span className="hidden max-w-[200px] truncate text-xs text-muted md:block">{placeName(row.placeId)}</span>
         )}

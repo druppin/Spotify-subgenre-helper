@@ -7,6 +7,7 @@ import { FAMILY_NAMES, familyMark, familyTab, type GenreFamily } from "@/lib/gen
 import { PlaylistPicker } from "./PlaylistPicker";
 import { NewPlaylistDialog, usePlaylistCreated } from "./QuickActions";
 import { CloseIcon } from "./Icons";
+import { SpotifyLink } from "./SpotifyLink";
 
 /*
  * Flows: playlists wired into one bigger playlist. Each source is a milk
@@ -717,6 +718,7 @@ function RunSongList<T extends { uri: string; name: string; artists: string[]; i
             {s.name} <span className="text-muted">{s.artists.join(", ")}</span>
           </span>
           {note && <span className="text-xs text-muted">{note(s)}</span>}
+          <SpotifyLink uri={s.uri} />
         </li>
       ))}
       {total > 20 && <li className="px-3 py-1.5 text-[12.5px] text-muted">and {total - 20} more</li>}
