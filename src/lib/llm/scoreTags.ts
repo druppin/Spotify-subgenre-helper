@@ -1,5 +1,6 @@
 import { callLlm } from "./providers";
 import { parseConfidence } from "./summarize";
+import { promptContext } from "./promptContext";
 import type { LlmConfig, TrackContext } from "./types";
 
 const SYSTEM_PROMPT = `You are a genre-nerd music curator reviewing subgenre tags already given to a track.
@@ -17,7 +18,7 @@ exactly as given: {"confidence": {"<tag>": number}}`;
 
 /** The AI's 0-100 score for each of `tags`, keyed by tag. Tags it skipped are left out. */
 export async function scoreTags(context: TrackContext, tags: string[], config: LlmConfig): Promise<Record<string, number>> {
-  const user = JSON.stringify({ track: context, tags }, null, 2);
+  const user = JSON.stringify({ track: promptContext(context), tags }, null, 2);
   // Models occasionally send broken JSON; one more try usually fixes it.
   for (let attempt = 1; ; attempt++) {
     const { text } = await callLlm(config, SYSTEM_PROMPT, user);

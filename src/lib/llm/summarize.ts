@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { callLlm } from "./providers";
+import { promptContext } from "./promptContext";
 import type { LlmConfig, TrackContext, TrackSummary } from "./types";
 
 export const DEFAULT_SUMMARY_PROMPT = `You are a genre-nerd music curator helping someone sort tracks into playlists.
@@ -54,7 +55,7 @@ export function promptVersion(prompt: string): string {
 }
 
 function buildUserPrompt(context: TrackContext): string {
-  return JSON.stringify(context, null, 2);
+  return JSON.stringify(promptContext(context), null, 2);
 }
 
 /** A 0-100 score from a model's number (or a 0-1 fraction), or undefined if it isn't one. */

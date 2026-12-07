@@ -1,5 +1,6 @@
 import { callLlmChat, type ChatMessage } from "./providers";
 import { parseConfidence } from "./summarize";
+import { promptContext } from "./promptContext";
 import type { LlmConfig, TrackContext, TrackSummary } from "./types";
 
 const SYSTEM_PROMPT = `You are a genre-nerd music curator. Earlier you looked at the data below for one
@@ -58,7 +59,7 @@ export interface ChatAnswer {
 }
 
 function systemPrompt({ context, summary, tags }: ChatTrackInfo): string {
-  const parts = [SYSTEM_PROMPT, `Track data:\n${JSON.stringify(context, null, 2)}`];
+  const parts = [SYSTEM_PROMPT, `Track data:\n${JSON.stringify(promptContext(context), null, 2)}`];
   if (summary) {
     parts.push(
       `Your original answer:\nMood/vibe: ${summary.moodVibe}\nSubgenres: ${summary.subgenres.join(", ")}\n` +
