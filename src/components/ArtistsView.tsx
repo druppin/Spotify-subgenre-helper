@@ -293,6 +293,7 @@ export function ArtistsView({ tabs }: { tabs: ReactNode }) {
                   <li key={r.id} className="flex items-center gap-2">
                     <Thumb src={r.image} />
                     <span className="min-w-0 flex-1 truncate text-[13px]">{r.name}</span>
+                    <SpotifyLink uri={`spotify:artist:${r.id}`} />
                     <button
                       type="button"
                       disabled={saved}
@@ -322,6 +323,7 @@ export function ArtistsView({ tabs }: { tabs: ReactNode }) {
                   </span>
                 </span>
               </button>
+              <SpotifyLink uri={`spotify:artist:${a.id}`} />
               <button
                 type="button"
                 onClick={() => void removeArtist(a.id)}

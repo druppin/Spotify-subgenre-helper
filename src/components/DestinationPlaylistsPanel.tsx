@@ -375,8 +375,11 @@ function PlaylistGenreList({ playlistId }: { playlistId: string }) {
     <ul className="mt-1 max-h-72 space-y-1 overflow-y-auto border-l border-line py-1 pl-3 ml-4">
       {state.tracks.map((t, i) => (
         <li key={`${t.id}-${i}`} className="text-xs">
-          <div className="truncate text-ink-2" title={`${t.name} — ${t.artists.join(", ")}`}>
-            {t.name} <span className="text-muted">— {t.artists.join(", ")}</span>
+          <div className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1 truncate text-ink-2" title={`${t.name} — ${t.artists.join(", ")}`}>
+              {t.name} <span className="text-muted">— {t.artists.join(", ")}</span>
+            </div>
+            <SpotifyLink uri={`spotify:track:${t.id}`} />
           </div>
           {t.subgenres && t.subgenres.length > 0 && (
             <div className="mt-0.5 flex flex-wrap gap-x-2.5 gap-y-0.5">

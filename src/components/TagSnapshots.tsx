@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { SnapshotChange, TagSnapshot } from "@/lib/trackGenres";
+import { SpotifyLink } from "./SpotifyLink";
 
 /**
  * Saving a playlist's songs' tags, and later seeing side by side what's
@@ -159,9 +160,12 @@ function Row({ change, disabled, onRestore }: { change: SnapshotChange; disabled
   const then = new Set(change.then);
   return (
     <>
-      <span className="min-w-0">
-        <span className="block truncate text-ink">{change.name}</span>
-        <span className="block truncate text-muted">{change.artists}</span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="min-w-0">
+          <span className="block truncate text-ink">{change.name}</span>
+          <span className="block truncate text-muted">{change.artists}</span>
+        </span>
+        <SpotifyLink uri={`spotify:track:${change.trackId}`} />
       </span>
       <Tags tags={change.then} marked={(t) => !now.has(t)} kind="gone" />
       {change.now ? <Tags tags={change.now} marked={(t) => !then.has(t)} kind="new" /> : <span className="text-muted">No tags</span>}

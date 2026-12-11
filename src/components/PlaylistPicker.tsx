@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SpotifyPlaylist } from "@/lib/spotify/client";
 import { PlaylistThumb } from "./PlaylistThumb";
 import { ChevronDownIcon } from "./Icons";
+import { SpotifyLink } from "./SpotifyLink";
 
 interface Props {
   playlists: SpotifyPlaylist[];
@@ -112,11 +113,11 @@ export function PlaylistPicker({
           </div>
           <ul className="max-h-80 overflow-y-auto">
             {visible.map((p) => (
-              <li key={p.id}>
+              <li key={p.id} className="flex items-center gap-1 pr-2">
                 <button
                   type="button"
                   onClick={() => choose(p.id)}
-                  className={`flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm hover:bg-raised ${
+                  className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm hover:bg-raised ${
                     p.id === selectedId ? "bg-raised text-ink" : "text-ink"
                   }`}
                 >
@@ -124,6 +125,7 @@ export function PlaylistPicker({
                   <span className="min-w-0 flex-1 truncate">{p.name}</span>
                   <span className="flex-shrink-0 text-xs text-muted">{p.tracks?.total ?? "?"}</span>
                 </button>
+                <SpotifyLink uri={`spotify:playlist:${p.id}`} />
               </li>
             ))}
             {visible.length === 0 && (

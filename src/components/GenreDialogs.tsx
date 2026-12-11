@@ -8,6 +8,7 @@ import type { SummaryStep } from "@/lib/context";
 import { PlaylistPicker } from "./PlaylistPicker";
 import { CheckIcon, CloseIcon } from "./Icons";
 import { TagSnapshots } from "./TagSnapshots";
+import { SpotifyLink } from "./SpotifyLink";
 
 const DEFAULT_BATCH = 10;
 const MAX_BATCH = 1000;
@@ -707,8 +708,11 @@ export function GenerateGenresDialog({
             <ul className="space-y-2">
               {active.map((song) => (
                 <li key={song.id} className="rounded-md border border-line bg-ground/60 px-3 py-2">
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <span className="truncate text-ink">{song.name}</span>
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-ink">{song.name}</span>
+                      <SpotifyLink uri={`spotify:track:${song.id}`} />
+                    </span>
                     <span className="flex-shrink-0 text-xs tabular-nums text-muted">
                       {Math.max(0, Math.floor((now - song.startedAt) / 1000))}s
                     </span>
@@ -761,6 +765,7 @@ export function GenerateGenresDialog({
                     <span className="text-ink">{r.name}</span>{" "}
                     <span className={r.ok ? "text-muted" : "text-danger"}>— {r.detail}</span>
                   </span>
+                  <SpotifyLink uri={`spotify:track:${r.id}`} />
                 </li>
               ))}
             </ul>

@@ -33,6 +33,7 @@ import { CloseIcon, HeartIcon } from "./Icons";
 import { saveGenreTags, type SavedGenres } from "./GenreTagEditor";
 import { LibrarySongRow, type SongGenres, type SongRow, type SongRowActions } from "./LibrarySongRow";
 import { familyMark, type GenreFamily } from "@/lib/genreFamily";
+import { SpotifyLink } from "./SpotifyLink";
 
 function trackIdOf(uri: string): string {
   return uri.split(":")[2] ?? uri;
@@ -1331,6 +1332,9 @@ export function LostTracksView({ tabs }: { tabs: ReactNode }) {
                           {mode === "lost" && place.ignored ? "" : place.count}
                         </span>
                       </button>
+                      <SpotifyLink
+                        uri={place.id === LIKED_SONGS_ID ? "spotify:collection:tracks" : `spotify:playlist:${place.id}`}
+                      />
                       <button
                         type="button"
                         onClick={() => toggleIgnored(place.id)}
@@ -1578,6 +1582,7 @@ export function LostTracksView({ tabs }: { tabs: ReactNode }) {
                       ? `${currentDetails.name} · ${currentDetails.artists.join(", ")}`
                       : "Click a song to preview it"}
                 </span>
+                {currentUri && <SpotifyLink uri={currentUri} />}
                 {playbackError && <span className="truncate text-xs text-danger">{playbackError}</span>}
                 {currentUri && <SeekBar className="min-w-36 max-w-72 flex-1" />}
               </div>
