@@ -61,7 +61,7 @@ function startServer() {
   server = utilityProcess.fork(path.join(serverDir, "server.js"), [], {
     cwd: serverDir,
     stdio: "pipe",
-    serviceName: "Subgenre Assistant server",
+    serviceName: "Trackdiver server",
     env: { ...process.env, NODE_ENV: "production", HOSTNAME: HOST, PORT: String(PORT), SGH_DATA_DIR: dataDir },
   });
   server.stdout?.pipe(log);
@@ -70,7 +70,7 @@ function startServer() {
     server = null;
     if (quitting) return;
     dialog.showErrorBox(
-      "Subgenre Assistant stopped",
+      "Trackdiver stopped",
       `The app's server quit unexpectedly (code ${code}). Details are in:\n${logPath}`
     );
     app.quit();
@@ -90,7 +90,7 @@ function showStatusWindow() {
     width: 440,
     height: 300,
     resizable: false,
-    title: "Spotify Subgenre Assistant",
+    title: "Trackdiver",
     autoHideMenuBar: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
   });
@@ -133,7 +133,7 @@ if (!app.requestSingleInstanceLock()) {
     showStatusWindow();
     if (await waitForServer()) openInBrowser();
     else if (server) {
-      dialog.showErrorBox("Subgenre Assistant didn't start", `The server didn't respond. Details are in:\n${logPath}`);
+      dialog.showErrorBox("Trackdiver didn't start", `The server didn't respond. Details are in:\n${logPath}`);
       app.quit();
     }
   });

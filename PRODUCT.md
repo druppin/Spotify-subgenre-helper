@@ -36,7 +36,7 @@ Subgenre suggestions that show their evidence and how sure they are, with the li
 
 ## Brand Commitments
 
-- The name stays **Spotify Subgenre Assistant**.
+- The name is **Trackdiver** (renamed from Spotify Subgenre Assistant in December 2026: Spotify's design guidelines don't allow "Spotify" in an app's name). Internal IDs (package name, app ID, data folder) keep the old name so existing installs keep their data.
 
 ## Evidence on Hand
 

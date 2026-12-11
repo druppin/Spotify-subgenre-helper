@@ -35,7 +35,7 @@ export function AuthGate() {
       <div className="min-h-screen bg-ground px-4 py-10 text-ink">
         <div className="mx-auto max-w-xl space-y-5">
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold">Spotify Subgenre Assistant</h1>
+            <h1 className="text-2xl font-bold">Trackdiver</h1>
             <p className="text-muted">
               {status.configured
                 ? "Settings"
@@ -65,7 +65,7 @@ export function AuthGate() {
 
   return (
     <div className="flex h-screen flex-col items-center justify-center gap-4 bg-ground text-ink">
-      <h1 className="text-2xl font-bold">Spotify Subgenre Assistant</h1>
+      <h1 className="text-2xl font-bold">Trackdiver</h1>
       <p className="text-muted">Connect your Spotify account to start sorting tracks.</p>
       {status.profile && (
         <p className="text-sm text-muted">

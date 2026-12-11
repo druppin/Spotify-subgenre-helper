@@ -206,7 +206,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     window.onSpotifyWebPlaybackSDKReady = () => {
       const player = new window.Spotify!.Player({
-        name: "Spotify Subgenre Assistant",
+        name: "Trackdiver",
         getOAuthToken: (cb) => fetchAccessToken().then(cb),
         volume: 0.8,
       });

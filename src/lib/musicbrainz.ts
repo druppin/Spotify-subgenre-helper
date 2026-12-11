@@ -3,7 +3,7 @@ import { getCache } from "@/lib/cache";
 
 const API_BASE = "https://musicbrainz.org/ws/2";
 // MusicBrainz requires a descriptive User-Agent and allows ~1 request/sec.
-const USER_AGENT = "SpotifySubgenreHelper/0.1 (local personal tool)";
+const USER_AGENT = "Trackdiver/0.1 (local personal tool)";
 const MIN_INTERVAL_MS = 1100;
 const MIN_MATCH_SCORE = 80;
 const MAX_ARTISTS = 2;

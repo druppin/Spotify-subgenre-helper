@@ -11,7 +11,7 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
-  title: "Spotify Subgenre Assistant",
+  title: "Trackdiver",
   description: "Sort tracks into playlists with AI-generated genre/mood context.",
 };
 

@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in each release of Spotify Subgenre Assistant. Downloads and
+What changed in each release of Trackdiver. Downloads and
 install steps are on the [Releases page](https://github.com/druppin/Spotify-subgenre-helper/releases).
 
 ## [Unreleased]

@@ -1,7 +1,7 @@
 # Desktop installers: npm run desktop:dist builds one for this OS into dist/.
 # Releases are built for every OS by .github/workflows/desktop.yml.
 appId: io.github.druppin.spotify-subgenre-helper
-productName: Spotify Subgenre Assistant
+productName: Trackdiver
 directories:
   output: dist
 # The Electron side is just electron/. The app itself (with the

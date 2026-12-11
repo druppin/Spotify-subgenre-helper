@@ -1,6 +1,6 @@
-# Spotify Subgenre Assistant
+# Trackdiver
 
-![Spotify Subgenre Assistant](public/promo.png)
+![Trackdiver](public/promo.png)
 
 A personal dashboard for triaging tracks into playlists. Point it at a messy
 source playlist (a Discover Weekly dump, a "sort me later" pile, whatever),
@@ -105,7 +105,7 @@ The installers aren't signed yet, so the first launch warns about it:
 
 - **Windows:** on "Windows protected your PC", click **More info → Run anyway**.
 - **macOS:** if it says the app can't be opened or is damaged, run
-  `xattr -cr "/Applications/Spotify Subgenre Assistant.app"` in Terminal, then
+  `xattr -cr "/Applications/Trackdiver.app"` in Terminal, then
   open it again.
 - **Linux:** make the AppImage executable (`chmod +x`), then run it.
 

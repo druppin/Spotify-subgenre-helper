@@ -1,5 +1,5 @@
 ---
-name: Spotify Subgenre Assistant
+name: Trackdiver
 description: A record shop crate for filing songs behind the right genre divider.
 colors:
   stained-wood: "#1a1613"
@@ -204,7 +204,7 @@ components:
     height: "4px"
 ---
 
-# Design System: Spotify Subgenre Assistant
+# Design System: Trackdiver
 
 ## Overview
 

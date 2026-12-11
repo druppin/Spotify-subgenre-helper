@@ -3,7 +3,7 @@
 const { spawn } = require("child_process");
 
 console.log(
-  "\n🎵 Spotify Subgenre Helper is starting...\n" +
+  "\n🎵 Trackdiver is starting...\n" +
     "⚠️  Use http://127.0.0.1:3000 (NOT localhost) — Spotify auth requires the loopback IP.\n"
 );
 
