@@ -421,17 +421,18 @@ export function ArtistsView({ tabs }: { tabs: ReactNode }) {
                                     src={r.image}
                                     alt=""
                                     loading="lazy"
-                                    className={`h-full w-full object-cover ${r.seen ? "opacity-60" : ""}`}
+                                    className="h-full w-full object-cover"
                                   />
                                 )}
+                              </span>
+                              {/* "new" and "seen" go on the title: the guidelines forbid dimming or covering cover art. */}
+                              <span className="flex min-w-0 items-center gap-1.5">
                                 {!r.seen && (
-                                  <span className="absolute right-1 top-1 rounded-full bg-ink px-1.5 text-[10px] font-semibold text-ground">
+                                  <span className="flex-shrink-0 rounded-full bg-ink px-1.5 text-[10px] font-semibold text-ground">
                                     new
                                   </span>
                                 )}
-                              </span>
-                              <span className={`block truncate text-[13px] font-medium ${r.seen ? "text-muted" : ""}`}>
-                                {r.name}
+                                <span className={`truncate text-[13px] font-medium ${r.seen ? "text-muted" : ""}`}>{r.name}</span>
                               </span>
                               <span className="block text-xs text-muted">
                                 {r.releaseDate?.slice(0, 4) ?? "—"}

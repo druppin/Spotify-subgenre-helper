@@ -1309,7 +1309,7 @@ export function LostTracksView({ tabs }: { tabs: ReactNode }) {
                           place.id === selectedPlaceId
                             ? "font-semibold text-ink"
                             : place.ignored
-                              ? "text-muted [&_img]:grayscale"
+                              ? "text-muted"
                               : "text-ink"
                         }`}
                       >

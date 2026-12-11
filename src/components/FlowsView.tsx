@@ -98,7 +98,7 @@ function ago(ms: number): string {
   return `${days} days ago`;
 }
 
-/** A milk crate of records: covers peek over the rim, the name is on a paper label. */
+/** A milk crate of records: covers lined up behind it, the name on a paper label. */
 function Crate({
   name,
   detail,
@@ -116,29 +116,26 @@ function Crate({
   onClick?: () => void;
   children?: ReactNode;
 }) {
-  const record = big ? 70 : 58;
-  const step = big ? 46 : 40;
+  // Covers sit flat, apart and whole above the crate: Spotify's guidelines
+  // forbid rotating, overlapping or covering cover art.
+  const record = big ? 52 : 44;
   const body = (
     <>
-      {covers.slice(0, big ? 6 : 4).map((src, i) => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={`${src}-${i}`}
-          src={src}
-          alt=""
-          className="absolute rounded-[2px] object-cover shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
-          style={{
-            left: 22 + i * step,
-            top: (i % 2) * 6,
-            width: record,
-            height: record,
-            transform: `rotate(${[-6, 3, -2, 5, -4, 2][i % 6]}deg)`,
-          }}
-        />
-      ))}
+      <div className="absolute inset-x-0 top-0 flex justify-center gap-1.5">
+        {covers.slice(0, big ? 5 : 4).map((src, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={`${src}-${i}`}
+            src={src}
+            alt=""
+            className="rounded object-cover shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
+            style={{ width: record, height: record }}
+          />
+        ))}
+      </div>
       <div
         className="absolute inset-x-0 bottom-0 rounded-[9px] shadow-[inset_0_-10px_0_rgba(0,0,0,0.14),0_10px_24px_rgba(0,0,0,0.35)]"
-        style={{ top: big ? 40 : 30, background: colour }}
+        style={{ top: record + 6, background: colour }}
       >
         <span
           className="absolute left-1/2 -translate-x-1/2 rounded-full bg-[#1a1613]/55"
