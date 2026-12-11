@@ -265,6 +265,11 @@ function TrackData({
               {state.summary.rationale}
             </p>
             )}
+            {!state.summary.rationale && state.summary.moodVibe && (
+              <p className="text-[12.5px] text-faint">
+                The AI&apos;s reasoning for these tags wasn&apos;t saved. Regenerate for a fresh answer with its reasoning.
+              </p>
+            )}
           </div>
         )}
         {!state.summary && (

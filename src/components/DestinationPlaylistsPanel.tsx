@@ -258,11 +258,12 @@ export function DestinationPlaylistsPanel({
                 return (
                   <li key={p.id}>
                     <span
-                      className="font-narrow inline-block max-w-[80%] truncate rounded-t-[5px] px-2.5 pb-px pt-0.5 align-bottom text-xs font-bold text-[#1a1613]"
+                      className="font-narrow inline-flex max-w-[80%] items-center gap-1 rounded-t-[5px] px-2.5 pb-px pt-0.5 align-bottom text-xs font-bold text-[#1a1613]"
                       style={{ marginLeft: offset, background: familyTab(family) }}
                       title={`${p.name}: mostly ${FAMILY_NAMES[family].toLowerCase()}`}
                     >
-                      {p.name}
+                      <span className="truncate">{p.name}</span>
+                      <SpotifyLink uri={`spotify:playlist:${p.id}`} size={12} tone="text-[#1a1613]/70 hover:text-[#1a1613]" />
                     </span>
                     <div
                       className={`flex items-center gap-2 border-t-2 py-1.5 pl-1.5 pr-1 ${isAdded ? "bg-raised" : "bg-panel"} ${
@@ -277,7 +278,6 @@ export function DestinationPlaylistsPanel({
                         </div>
                         <div className="text-[11.5px] text-muted">{p.tracks?.total ?? "?"} songs</div>
                       </div>
-                      <SpotifyLink uri={`spotify:playlist:${p.id}`} />
                       {addButton(p, false)}
                       {expandButton(p)}
                       {starButton(p)}
@@ -313,11 +313,11 @@ export function DestinationPlaylistsPanel({
                         style={{ background: familyMark(family) }}
                         title={family === "none" ? "No genres yet" : `Mostly ${FAMILY_NAMES[family].toLowerCase()}`}
                       />
-                      <span className="min-w-0 flex-1 truncate text-[13px]" title={summaries[p.id]?.top.join(", ")}>
-                        {p.name}
+                      <span className="flex min-w-0 flex-1 items-center gap-1 text-[13px]" title={summaries[p.id]?.top.join(", ")}>
+                        <span className="truncate">{p.name}</span>
+                        <SpotifyLink uri={`spotify:playlist:${p.id}`} size={12} />
                       </span>
                       <span className="w-9 flex-shrink-0 text-right text-[11.5px] text-muted">{p.tracks?.total ?? "?"}</span>
-                      <SpotifyLink uri={`spotify:playlist:${p.id}`} />
                       {addButton(p, true)}
                       {expandButton(p)}
                     </div>
