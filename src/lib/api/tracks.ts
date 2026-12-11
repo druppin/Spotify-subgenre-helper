@@ -35,6 +35,10 @@ export interface ApiTrack {
   // own date). Null until it's been looked up, e.g. by comparing versions.
   originalReleaseDate: string | null;
   durationMs: number;
+  // Album cover on Spotify's image server: the largest copy, and the
+  // smallest for thumbnails. Null when the song has none.
+  coverUrl: string | null;
+  thumbnailUrl: string | null;
   // Null until genres are generated for the song in the app.
   genres: ApiGenres | null;
 }
@@ -72,6 +76,9 @@ export async function toApiTracks(tracks: LibraryTrack[]): Promise<ApiTrack[]> {
       releaseDate: t.releaseDate ?? null,
       originalReleaseDate: originalDates.get(t.uri) ?? null,
       durationMs: t.durationMs,
+      // Songs cached before large covers were kept only have the small one.
+      coverUrl: t.imageLarge ?? t.image,
+      thumbnailUrl: t.image ?? t.imageLarge ?? null,
       genres: (id && genres.get(id)) || null,
     };
   });

@@ -33,6 +33,8 @@ Every endpoint returns songs in this shape:
   "releaseDate": "1996-09-17",
   "originalReleaseDate": "1996-09-17",
   "durationMs": 311293,
+  "coverUrl": "https://i.scdn.co/image/ab67616d0000b273…",
+  "thumbnailUrl": "https://i.scdn.co/image/ab67616d00004851…",
   "genres": {
     "tags": ["progressive metal", "alternative metal"],
     "broader": ["metal"],
@@ -48,6 +50,7 @@ Every endpoint returns songs in this shape:
 - `genres` is `null` until genres have been generated for the song.
 - `id` is `null` for songs Spotify has no track ID for (local files, episodes).
 - `album` and `releaseDate` can be `null` for songs cached before album details were collected.
+- `coverUrl` is the album cover from Spotify's image server, the largest size the app has; `thumbnailUrl` is the smallest. Both are `null` for songs without a cover, and for songs cached before large covers were kept, both are the small one. They're links, so the other program loads the picture from Spotify itself. Spotify's terms ask that its covers be shown as they are (not cropped or altered) and credited to Spotify.
 - `releaseDate` is when the album or single this copy is on came out. `originalReleaseDate` is when the song itself first came out: for a remaster, the original's date; for a remix, the remix's own. It's `null` until the app has looked it up (for example by comparing a song's versions in My library).
 
 ## Endpoints
