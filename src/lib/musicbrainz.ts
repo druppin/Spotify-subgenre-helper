@@ -1,3 +1,4 @@
+import { isBackground, shouldYield } from "@/lib/background";
 import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { getCache } from "@/lib/cache";
 
@@ -49,6 +50,11 @@ const MAX_ATTEMPTS = 3;
 // (errors, timeouts, still rate-limited after retrying) goes to onFailure.
 function get<T>(path: string, onFailure?: () => void): Promise<T | null> {
   const run = async (): Promise<T | null> => {
+    // Background lookups give their turn to a song the user is looking at.
+    if (shouldYield()) {
+      onFailure?.();
+      return null;
+    }
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       // Back off further on each retry: 503 is MusicBrainz's rate-limit reply.
       const wait = lastRequestAt + MIN_INTERVAL_MS * attempt - Date.now();
@@ -79,7 +85,9 @@ function get<T>(path: string, onFailure?: () => void): Promise<T | null> {
 // get, for lookups worth sharing between songs. Only successful answers
 // are kept; a failure is retried by the next song that asks.
 function getShared<T>(path: string, onFailure: (() => void) | undefined, fresh: boolean): Promise<T | null> {
-  const pending = inFlight.get(path);
+  // Background lookups may yield empty-handed, so the user's songs never join them.
+  const key = isBackground() ? `bg:${path}` : path;
+  const pending = inFlight.get(key);
   if (pending) return pending as Promise<T | null>;
   const lookup = (async () => {
     if (!fresh) {
@@ -93,8 +101,8 @@ function getShared<T>(path: string, onFailure: (() => void) | undefined, fresh: 
     });
     if (result && !failed) await lookupCache.set(path, result, LOOKUP_MAX_AGE_MS);
     return result;
-  })().finally(() => inFlight.delete(path));
-  inFlight.set(path, lookup);
+  })().finally(() => inFlight.delete(key));
+  inFlight.set(key, lookup);
   return lookup;
 }
 

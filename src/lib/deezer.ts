@@ -1,3 +1,4 @@
+import { shouldYield } from "@/lib/background";
 import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { getCache } from "@/lib/cache";
 
@@ -23,6 +24,8 @@ let lastRequestAt = 0;
 // One request at a time, spaced out.
 function throttled<T>(run: () => Promise<T>): Promise<T> {
   const next = queue.then(async () => {
+    // Background lookups give their turn to a song the user is looking at.
+    if (shouldYield()) throw new Error("Yielded to the foreground");
     const wait = lastRequestAt + MIN_INTERVAL_MS - Date.now();
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     lastRequestAt = Date.now();

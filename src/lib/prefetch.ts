@@ -1,3 +1,4 @@
+import { runInBackground, takeYielded } from "@/lib/background";
 import { sql } from "@/lib/db";
 import { buildTrackContext, contextBuildsInFlight, hasSavedContext } from "@/lib/context";
 import type { SpotifyClient } from "@/lib/spotify/client";
@@ -49,11 +50,14 @@ export async function prefetchContexts(spotify: SpotifyClient, budgetMs: number)
       if (contextBuildsInFlight() > 0) return { fetched, remaining: todo.length - fetched, busy: true };
       if (Date.now() >= deadline) break;
       try {
-        const { lookupFailed } = await buildTrackContext(id, spotify);
+        takeYielded();
+        const { lookupFailed } = await runInBackground(() => buildTrackContext(id, spotify));
+        // A lookup skipped for the user's sake isn't a failure; the song comes round again.
+        if (takeYielded()) continue;
         if (lookupFailed) failedAt.set(id, Date.now());
         else failedAt.delete(id);
       } catch {
-        failedAt.set(id, Date.now());
+        if (!takeYielded()) failedAt.set(id, Date.now());
       }
       fetched++;
     }
