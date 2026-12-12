@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { SpotifyPlaylist } from "@/lib/spotify/client";
 import { LIKED_SONGS_ID, LIKED_SONGS_PICKER_ENTRY } from "@/lib/library";
 import { FAMILY_NAMES, familyMark, familyTab, type GenreFamily } from "@/lib/genreFamily";
+import type { FlowSchedule } from "@/lib/flowSchedule";
 import { PlaylistPicker } from "./PlaylistPicker";
 import { NewPlaylistDialog, usePlaylistCreated } from "./QuickActions";
 import { CloseIcon } from "./Icons";
@@ -12,8 +13,8 @@ import { SpotifyLink } from "./SpotifyLink";
 /*
  * Flows: playlists wired into one bigger playlist. Each source is a milk
  * crate of records in its genre family's colour; wires run into the target
- * crate, and Run flow adds the songs the target is missing. Running only
- * adds; nothing is ever taken out of the target.
+ * crate, and Run flow adds the songs the target is missing and takes out
+ * ones no crate has. A flow can also run by itself on a schedule.
  */
 
 interface FlowSource {
@@ -22,7 +23,10 @@ interface FlowSource {
   genres: string[];
   minConfidence: number | null;
   includeUntagged: boolean;
+  onlyUnsorted: boolean;
 }
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 interface Flow {
   id: number;
@@ -30,6 +34,7 @@ interface Flow {
   targetId: string | null;
   lastRunAt: number | null;
   lastRunAdded: number | null;
+  schedule: FlowSchedule | null;
   sources: FlowSource[];
   // How many songs running it would add, from the saved library.
   waiting: number;
@@ -75,7 +80,7 @@ function hasFilters(s: FlowSource) {
 
 // The wire's label, e.g. "house, uk garage, 70%+".
 function filterSummary(s: FlowSource): string {
-  const parts = [...s.families.map((f) => SHORT[f]), ...s.genres];
+  const parts = [...(s.onlyUnsorted ? ["unsorted only"] : []), ...s.families.map((f) => SHORT[f]), ...s.genres];
   if (s.minConfidence !== null) parts.push(`${s.minConfidence}%+`);
   return parts.join(", ");
 }
@@ -236,7 +241,7 @@ export function FlowsView({ tabs }: { tabs: ReactNode }) {
   const placeMark = (id: string) => familyMark(families[id]?.family ?? "none");
 
   // Saves a change to the selected flow, then refreshes it and its preview.
-  const save = async (change: Partial<Pick<Flow, "name" | "targetId" | "sources">>) => {
+  const save = async (change: Partial<Pick<Flow, "name" | "targetId" | "schedule" | "sources">>) => {
     if (!flow) return;
     setError(null);
     try {
@@ -410,7 +415,7 @@ export function FlowsView({ tabs }: { tabs: ReactNode }) {
                         ? "Add the playlists that feed this flow."
                         : `${sources.length} crate${sources.length === 1 ? " feeds" : "s feed"} ${
                             flow.targetId ? placeName(flow.targetId) : "this flow"
-                          }. Running adds the songs it doesn't have yet; it never takes any out.`}
+                          }. Running adds the songs it doesn't have yet and takes out ones no crate has.`}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -420,7 +425,7 @@ export function FlowsView({ tabs }: { tabs: ReactNode }) {
                         selectedId={null}
                         onSelect={(id) =>
                           void save({
-                            sources: [...sources, { sourceId: id, families: [], genres: [], minConfidence: null, includeUntagged: false }],
+                            sources: [...sources, { sourceId: id, families: [], genres: [], minConfidence: null, includeUntagged: false, onlyUnsorted: false }],
                           })
                         }
                         placeholder="Add a crate"
@@ -480,7 +485,7 @@ export function FlowsView({ tabs }: { tabs: ReactNode }) {
                   {sources.map((s, i) => {
                     const st = stats(s.sourceId);
                     const top = BOARD_PAD + i * (CRATE_H + CRATE_GAP);
-                    const label = hasFilters(s) ? filterSummary(s) : null;
+                    const label = hasFilters(s) || s.onlyUnsorted ? filterSummary(s) : null;
                     return (
                       <div key={s.sourceId}>
                         <div className="absolute" style={{ left: BOARD_PAD, top, width: CRATE_W, height: CRATE_H }}>
@@ -488,7 +493,7 @@ export function FlowsView({ tabs }: { tabs: ReactNode }) {
                             name={placeName(s.sourceId)}
                             detail={
                               st
-                                ? hasFilters(s)
+                                ? hasFilters(s) || s.onlyUnsorted
                                   ? `${st.passing} of ${st.total} songs pass`
                                   : `${st.total} songs`
                                 : "Not saved yet: scan it in My library"
@@ -552,6 +557,9 @@ export function FlowsView({ tabs }: { tabs: ReactNode }) {
                           </span>
                         </button>
                       ) : null}
+                      {flow.targetId && (
+                        <ScheduleEditor key={flow.id} schedule={flow.schedule} onChange={(schedule) => void save({ schedule })} />
+                      )}
                       <div className="flex gap-2">
                         <div className="min-w-0 flex-1">
                           <PlaylistPicker
@@ -798,6 +806,21 @@ function FilterPanel({
         </button>
       </div>
 
+      <label className="flex items-start gap-2 text-[13px] font-semibold">
+        <input
+          type="checkbox"
+          checked={draft.onlyUnsorted}
+          onChange={(e) => setDraft((d) => ({ ...d, onlyUnsorted: e.target.checked }))}
+          className="mt-0.5 accent-band"
+        />
+        <span>
+          Only songs in no other playlist
+          <span className="block text-[12px] font-normal text-muted">
+            Once you sort a song into a playlist, the next run takes it out of {targetName}.
+          </span>
+        </span>
+      </label>
+
       <fieldset className="space-y-2">
         <legend className="mb-2 text-[13px] font-semibold">Let songs through from these genre families</legend>
         <div className="flex flex-wrap gap-1.5">
@@ -913,7 +936,7 @@ function FilterPanel({
         {count ? (
           <>
             <p className="text-[15px] font-bold">
-              {filtered ? `${count.passing} of ${count.total} songs pass` : `All ${count.total} songs pass`}
+              {filtered || draft.onlyUnsorted ? `${count.passing} of ${count.total} songs pass` : `All ${count.total} songs pass`}
             </p>
             <p className="text-[12.5px] text-muted">
               {count.newCount === 0
@@ -947,5 +970,84 @@ function FilterPanel({
         </button>
       </div>
     </aside>
+  );
+}
+
+/** When the flow runs by itself: off, every N minutes, daily or weekly at a time. */
+function ScheduleEditor({
+  schedule,
+  onChange,
+}: {
+  schedule: FlowSchedule | null;
+  onChange: (schedule: FlowSchedule | null) => void;
+}) {
+  const time = schedule && schedule.every !== "minutes" ? schedule.time : "09:00";
+  const field = "rounded-md border border-line-strong bg-ground px-2 py-1 text-[13px]";
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+      <label htmlFor="flow-schedule" className="font-semibold">
+        Run by itself
+      </label>
+      <select
+        id="flow-schedule"
+        value={schedule?.every ?? "off"}
+        onChange={(e) => {
+          const every = e.target.value;
+          onChange(
+            every === "minutes"
+              ? { every, minutes: 60 }
+              : every === "day"
+                ? { every, time }
+                : every === "week"
+                  ? { every, day: 1, time }
+                  : null
+          );
+        }}
+        className={field}
+      >
+        <option value="off">Off</option>
+        <option value="minutes">Every few minutes</option>
+        <option value="day">Every day</option>
+        <option value="week">Every week</option>
+      </select>
+      {schedule?.every === "minutes" && (
+        <label className="flex items-center gap-1.5">
+          every
+          <input
+            type="number"
+            min={5}
+            defaultValue={schedule.minutes}
+            onBlur={(e) => onChange({ every: "minutes", minutes: Math.max(5, Number(e.target.value) || 5) })}
+            aria-label="Minutes between runs"
+            className={`${field} w-16`}
+          />
+          min
+        </label>
+      )}
+      {schedule?.every === "week" && (
+        <select
+          value={schedule.day}
+          onChange={(e) => onChange({ ...schedule, day: Number(e.target.value) })}
+          aria-label="Day of the week"
+          className={field}
+        >
+          {DAYS.map((d, i) => (
+            <option key={d} value={i}>
+              {d}
+            </option>
+          ))}
+        </select>
+      )}
+      {schedule && schedule.every !== "minutes" && (
+        <input
+          type="time"
+          defaultValue={schedule.time}
+          onBlur={(e) => e.target.value && onChange({ ...schedule, time: e.target.value })}
+          aria-label="Time of day"
+          className={field}
+        />
+      )}
+      {schedule && <span className="w-full text-[12px] text-muted">Runs while Trackdiver is open.</span>}
+    </div>
   );
 }

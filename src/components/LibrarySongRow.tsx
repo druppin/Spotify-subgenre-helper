@@ -285,6 +285,33 @@ function PlaceChip({
   );
 }
 
+// Takes a second click, like PlaceChip, since it unlikes the song and
+// empties it out of every playlist.
+function RemoveEverywhereButton({ onRemove }: { onRemove: () => void }) {
+  const [armed, setArmed] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!armed) return setArmed(true);
+        setArmed(false);
+        onRemove();
+      }}
+      onMouseLeave={() => setArmed(false)}
+      onBlur={() => setArmed(false)}
+      title="Remove this song from every playlist and unlike it"
+      className={`flex-shrink-0 rounded border px-1.5 py-0.5 text-[11px] ${
+        armed
+          ? "border-danger bg-danger/20 text-danger"
+          : "border-line text-muted opacity-0 hover:border-danger hover:text-danger focus:opacity-100 group-hover:opacity-100"
+      }`}
+    >
+      {armed ? "Remove everywhere?" : "Remove everywhere"}
+    </button>
+  );
+}
+
 // What a row can ask the list to do. The list keeps these in a ref that's
 // current as of its last render, so rows never re-render just because the
 // list made new functions.
@@ -295,6 +322,7 @@ export interface SongRowActions {
   openVersions: (songId: string) => void;
   showPlace: (placeId: string) => void;
   removeFromPlace: (songId: string, placeId: string) => void;
+  removeEverywhere: (songId: string) => void;
   togglePlaces: (songId: string) => void;
   hide: (row: SongRow) => void;
   unhide: (row: SongRow) => void;
@@ -428,6 +456,7 @@ export const LibrarySongRow = memo(function LibrarySongRow({
           <div className="truncate text-xs text-muted">{row.details.artists.join(", ")}</div>
         </div>
         <SpotifyLink uri={row.uri} />
+        <RemoveEverywhereButton onRemove={() => actions.current.removeEverywhere(row.songId)} />
         {mode === "lost" && !selectedPlaceId && (
           <span className="hidden max-w-[200px] truncate text-xs text-muted md:block">{placeName(row.placeId)}</span>
         )}

@@ -320,12 +320,16 @@ const ADDED_COLUMNS: { table: string; column: string; declaration: string }[] = 
   // The sound model's 1280 numbers for the file (see soundsLike.ts), as
   // float32s. Null until listened to; empty if the file couldn't be.
   { table: "track_audio", column: "embedding", declaration: "BLOB" },
+  // Flows: a wire that only lets through songs in no other playlist, and
+  // when a flow runs by itself (JSON, see FlowSchedule in flows.ts).
+  { table: "flow_sources", column: "only_unsorted", declaration: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "flows", column: "schedule", declaration: "TEXT" },
 ];
 // Indexes on added columns, created once the columns exist.
 const LATE_INDEXES = "CREATE INDEX IF NOT EXISTS tracks_base_title ON tracks(base_title);";
 // Bumped whenever the schema changes, so a dev server's open connection
 // picks the change up without a restart.
-const SCHEMA_VERSION = 13;
+const SCHEMA_VERSION = 14;
 
 interface DbState {
   path: string;

@@ -5,6 +5,7 @@ import { familyOf, type GenreFamily } from "@/lib/genreFamily";
 import { recordOrganizeEvent } from "@/lib/organizeLog";
 import { getLikedSongs, getPlaylistTracksCached, recordOwnEdit } from "@/lib/playlistIndex";
 import type { LibraryTrack, SpotifyClient } from "@/lib/spotify/client";
+import { cleanSchedule, nextRunAfter, type FlowSchedule } from "@/lib/flowSchedule";
 import { getTrackGenreDetails, normalizeGenre, type TrackGenreDetails } from "@/lib/trackGenres";
 
 /*
@@ -26,6 +27,8 @@ export interface FlowSource {
   minConfidence: number | null;
   // Whether songs with no tags pass when a filter is set.
   includeUntagged: boolean;
+  // Only songs in no playlist but the flow's target (e.g. liked but unsorted).
+  onlyUnsorted: boolean;
 }
 
 export interface Flow {
@@ -35,6 +38,7 @@ export interface Flow {
   createdAt: number;
   lastRunAt: number | null;
   lastRunAdded: number | null;
+  schedule: FlowSchedule | null;
   sources: FlowSource[];
 }
 
@@ -51,18 +55,27 @@ export function cleanSource(raw: Partial<FlowSource> & { sourceId: string }): Fl
       ? null
       : Math.min(Math.max(Math.round(min), 0), 100),
     includeUntagged: Boolean(raw.includeUntagged),
+    onlyUnsorted: Boolean(raw.onlyUnsorted),
   };
+}
+
+/** Flows whose schedule says they're due. One never run is due right away. */
+export function dueFlows(now = Date.now()): Flow[] {
+  return listFlows().filter(
+    (f) => f.schedule && f.targetId && (f.lastRunAt === null || nextRunAfter(f.schedule, f.lastRunAt) <= now)
+  );
 }
 
 function readSources(flowId: number): FlowSource[] {
   const rows = sql(
-    "SELECT source_id, families, genres, min_confidence, include_untagged FROM flow_sources WHERE flow_id = ? ORDER BY position"
+    "SELECT source_id, families, genres, min_confidence, include_untagged, only_unsorted FROM flow_sources WHERE flow_id = ? ORDER BY position"
   ).all(flowId) as {
     source_id: string;
     families: string;
     genres: string;
     min_confidence: number | null;
     include_untagged: number;
+    only_unsorted: number;
   }[];
   return rows.map((r) => ({
     sourceId: r.source_id,
@@ -70,6 +83,7 @@ function readSources(flowId: number): FlowSource[] {
     genres: JSON.parse(r.genres),
     minConfidence: r.min_confidence,
     includeUntagged: r.include_untagged === 1,
+    onlyUnsorted: r.only_unsorted === 1,
   }));
 }
 
@@ -80,6 +94,7 @@ type FlowRow = {
   created_at: number;
   last_run_at: number | null;
   last_run_added: number | null;
+  schedule: string | null;
 };
 
 function toFlow(r: FlowRow): Flow {
@@ -90,6 +105,7 @@ function toFlow(r: FlowRow): Flow {
     createdAt: r.created_at,
     lastRunAt: r.last_run_at,
     lastRunAdded: r.last_run_added,
+    schedule: r.schedule ? cleanSchedule(JSON.parse(r.schedule)) : null,
     sources: readSources(r.id),
   };
 }
@@ -112,10 +128,10 @@ export function createFlow(name: string, targetId: string | null): Flow {
   return getFlow(Number(lastInsertRowid))!;
 }
 
-/** Changes a flow's name, target or sources (the whole list, in order). */
+/** Changes a flow's name, target, schedule or sources (the whole list, in order). */
 export function updateFlow(
   id: number,
-  change: { name?: string; targetId?: string | null; sources?: FlowSource[] }
+  change: { name?: string; targetId?: string | null; schedule?: FlowSchedule | null; sources?: FlowSource[] }
 ): Flow | undefined {
   const flow = getFlow(id);
   if (!flow) return undefined;
@@ -124,22 +140,24 @@ export function updateFlow(
     if (change.targetId !== undefined && change.targetId !== flow.targetId) {
       sql("DELETE FROM flow_added WHERE flow_id = ?").run(id);
     }
-    sql("UPDATE flows SET name = ?, target_id = ? WHERE id = ?").run(
+    const schedule = change.schedule === undefined ? flow.schedule : change.schedule;
+    sql("UPDATE flows SET name = ?, target_id = ?, schedule = ? WHERE id = ?").run(
       change.name ?? flow.name,
       change.targetId === undefined ? flow.targetId : change.targetId,
+      schedule ? JSON.stringify(schedule) : null,
       id
     );
     if (change.sources) {
       sql("DELETE FROM flow_sources WHERE flow_id = ?").run(id);
       const insert = sql(
-        `INSERT INTO flow_sources (flow_id, source_id, position, families, genres, min_confidence, include_untagged)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO flow_sources (flow_id, source_id, position, families, genres, min_confidence, include_untagged, only_unsorted)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       );
       const seen = new Set<string>();
       change.sources.forEach((s, position) => {
         if (seen.has(s.sourceId)) return;
         seen.add(s.sourceId);
-        insert.run(id, s.sourceId, position, JSON.stringify(s.families), JSON.stringify(s.genres), s.minConfidence, s.includeUntagged ? 1 : 0);
+        insert.run(id, s.sourceId, position, JSON.stringify(s.families), JSON.stringify(s.genres), s.minConfidence, s.includeUntagged ? 1 : 0, s.onlyUnsorted ? 1 : 0);
       });
     }
   });
@@ -204,7 +222,9 @@ export async function computeFlow(
   sources: FlowSource[],
   targetTracks: LibraryTrack[],
   tracksOf: (sourceId: string) => LibraryTrack[],
-  addedBefore: Set<string>
+  addedBefore: Set<string>,
+  // Songs in some playlist other than the target, for onlyUnsorted wires.
+  sorted: Set<string> = new Set()
 ): Promise<FlowResult> {
   const inTarget = new Set(targetTracks.map((t) => t.uri));
   const lists = sources.map((s) => tracksOf(s.sourceId).filter(isTrack));
@@ -214,7 +234,9 @@ export async function computeFlow(
   const newSongs: FlowResult["newSongs"] = [];
   const results = sources.map((source, i) => {
     const tracks = lists[i];
-    const passing = tracks.filter((t) => passes(source, genres[trackId(t.uri)]));
+    const passing = tracks.filter(
+      (t) => !(source.onlyUnsorted && sorted.has(t.uri)) && passes(source, genres[trackId(t.uri)])
+    );
     for (const track of passing) passingAll.add(track.uri);
     let newCount = 0;
     for (const track of passing) {
@@ -238,9 +260,24 @@ export async function computeFlow(
   return { sources: results, targetTotal: targetTracks.length, newSongs, removedSongs };
 }
 
+/**
+ * Songs in any saved playlist other than the target.
+ * shortcut: uses the saved library, so a song sorted in Spotify since the last
+ * library update still counts as unsorted, and followed playlists cached as
+ * flow sources count as sorting; check ownership if that bites.
+ */
+function sortedSongs(targetId: string | null): Set<string> {
+  const rows = sql(
+    `SELECT DISTINCT pt.track_uri FROM place_tracks pt JOIN places p ON p.id = pt.place_id
+     WHERE p.kind = 'playlist' AND pt.place_id IS NOT ?`
+  ).all(targetId) as { track_uri: string }[];
+  return new Set(rows.map((r) => r.track_uri));
+}
+
 /** What running the flow would do, from the saved library only (no Spotify requests). */
 export function previewFlow(flowId: number, sources: FlowSource[], targetId: string | null): Promise<FlowResult> {
-  return computeFlow(sources, targetId ? getPlaceTracks(targetId) : [], getPlaceTracks, addedBy(flowId));
+  const sorted = sources.some((s) => s.onlyUnsorted) ? sortedSongs(targetId) : undefined;
+  return computeFlow(sources, targetId ? getPlaceTracks(targetId) : [], getPlaceTracks, addedBy(flowId), sorted);
 }
 
 /**
@@ -256,7 +293,8 @@ export async function runFlow(flow: Flow, spotify: SpotifyClient): Promise<FlowR
   for (const id of new Set([flow.targetId, ...flow.sources.map((s) => s.sourceId)])) fresh.set(id, await load(id));
   const targetTracks = fresh.get(flow.targetId) ?? [];
   const before = addedBy(flow.id);
-  const result = await computeFlow(flow.sources, targetTracks, (id) => fresh.get(id) ?? [], before);
+  const sorted = flow.sources.some((s) => s.onlyUnsorted) ? sortedSongs(flow.targetId) : undefined;
+  const result = await computeFlow(flow.sources, targetTracks, (id) => fresh.get(id) ?? [], before, sorted);
   const uris = result.newSongs.map((s) => s.track.uri);
   if (uris.length > 0) {
     const snapshotId = await spotify.addTracksToPlaylist(flow.targetId, uris);

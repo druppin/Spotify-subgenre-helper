@@ -959,6 +959,48 @@ export function LostTracksView({ tabs }: { tabs: ReactNode }) {
     }
   };
 
+  // Takes every version of a song out of every playlist it's in, and unlikes it.
+  const removeSongEverywhere = async (songId: string) => {
+    const hits = Object.entries(places)
+      .map(([placeId, list]) => [placeId, [...list].filter(([uri]) => (songOf.get(uri) ?? uri) === songId)] as const)
+      .filter(([, entries]) => entries.length > 0);
+    if (hits.length === 0) return;
+    const name = trackDetails[hits[0][1][0][0]]?.name ?? "Song";
+    const done: (readonly [string, [string, string][]])[] = [];
+    setNotice(null);
+    setRemoving(true);
+    try {
+      for (const [placeId, entries] of hits) {
+        const res = await fetch(`/api/playlists/${placeId}/tracks`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ trackUris: entries.map(([uri]) => uri), source: "lost-tracks" }),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(`${placeName(placeId)}: ${body.error ?? `HTTP ${res.status}`}`);
+        }
+        applyMembership(placeId, entries, false);
+        done.push([placeId, entries]);
+      }
+      setNotice({
+        kind: "ok",
+        text: `Removed ${name} from ${done.length} place${done.length === 1 ? "" : "s"}.`,
+        onUndo: async () => {
+          for (const [placeId, entries] of done) await undoRemove(placeId, entries, name);
+        },
+      });
+    } catch (err) {
+      console.error("Failed to remove song everywhere:", err);
+      setNotice({
+        kind: "error",
+        text: `Removed ${name} from ${done.length} of ${hits.length} places, then failed at ${err instanceof Error ? err.message : err}`,
+      });
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   const undoRemove = async (placeId: string, entries: [string, string][], name: string) => {
     setNotice(null);
     try {
@@ -1034,6 +1076,7 @@ export function LostTracksView({ tabs }: { tabs: ReactNode }) {
       openVersions: (songId) => setVersionsSongId(songId),
       showPlace: (placeId) => setSelectedPlaceId(placeId),
       removeFromPlace: (songId, placeId) => removeSongsFromPlace([songId], placeId),
+      removeEverywhere: (songId) => void removeSongEverywhere(songId),
       togglePlaces: togglePlacesExpanded,
       hide: (row) => selectedPlaceId && hideRows([row], selectedPlaceId),
       unhide: (row) => selectedPlaceId && unhideRow(row, selectedPlaceId),
