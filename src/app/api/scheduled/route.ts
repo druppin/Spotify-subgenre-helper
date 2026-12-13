@@ -1,23 +1,39 @@
 import { NextResponse } from "next/server";
-import { getValidAccessToken } from "@/lib/spotify/auth";
+import { getValidAccessToken, hasScope } from "@/lib/spotify/auth";
 import { SpotifyClient } from "@/lib/spotify/client";
 import { dueFlows, runFlow } from "@/lib/flows";
+import { libraryUpdateDue, markLibraryUpdated } from "@/lib/librarySchedule";
+import { getLibrary, getLikedSongs } from "@/lib/playlistIndex";
+import { getSession } from "@/lib/session";
 
 // One tick at a time, if the app is open in two windows.
 let running = false;
 
 /**
- * Runs the flows whose schedule says they're due. The app calls this every
+ * Runs what's due: a scheduled library update first, so flows run after it
+ * see the fresh library, then scheduled flows. The app calls this every
  * minute while it's open: the Spotify login lives in the browser session, so
- * the server can't run flows on its own.
+ * the server can't run these on its own.
  */
 export async function POST() {
+  const libraryDue = libraryUpdateDue();
   const due = dueFlows();
-  if (due.length === 0 || running) return NextResponse.json({ ran: [] });
+  if ((!libraryDue && due.length === 0) || running) return NextResponse.json({ library: false, ran: [] });
   running = true;
+  let library = false;
   const ran: { id: number; added: number; removed: number; error?: string }[] = [];
   try {
     const client = new SpotifyClient(await getValidAccessToken());
+    if (libraryDue) {
+      try {
+        await getLibrary(client, "update");
+        if (hasScope((await getSession()).scope, "user-library-read")) await getLikedSongs(client, "update");
+        markLibraryUpdated();
+        library = true;
+      } catch (err) {
+        console.error("Scheduled library update failed:", err);
+      }
+    }
     for (const flow of due) {
       try {
         const result = await runFlow(flow, client);
@@ -32,5 +48,5 @@ export async function POST() {
   } finally {
     running = false;
   }
-  return NextResponse.json({ ran });
+  return NextResponse.json({ library, ran });
 }

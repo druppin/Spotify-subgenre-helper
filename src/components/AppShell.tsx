@@ -96,8 +96,8 @@ export function AppShell() {
         .then((res) => res.json())
         .then((body: OrganizeStats) => setOrganized(body))
         .catch(() => {});
-      // Runs scheduled flows that are due; touches Spotify only when one is.
-      fetch("/api/flows/scheduled", { method: "POST" }).catch(() => {});
+      // Runs a scheduled library update and flows when due; touches Spotify only then.
+      fetch("/api/scheduled", { method: "POST" }).catch(() => {});
     };
     check();
     const timer = setInterval(check, 60_000);

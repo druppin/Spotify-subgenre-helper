@@ -128,6 +128,14 @@ CREATE TABLE IF NOT EXISTS flow_sources (
   PRIMARY KEY (flow_id, source_id)
 );
 
+-- Jobs besides flows that run on a schedule (see flowSchedule.ts), by
+-- name: "library" for updating the saved library.
+CREATE TABLE IF NOT EXISTS schedules (
+  name TEXT PRIMARY KEY,
+  schedule TEXT,
+  last_run_at INTEGER
+);
+
 -- Songs each flow added to its target, so a run can take out the ones
 -- that no longer come through (songs added by hand aren't listed).
 CREATE TABLE IF NOT EXISTS flow_added (
@@ -329,7 +337,7 @@ const ADDED_COLUMNS: { table: string; column: string; declaration: string }[] = 
 const LATE_INDEXES = "CREATE INDEX IF NOT EXISTS tracks_base_title ON tracks(base_title);";
 // Bumped whenever the schema changes, so a dev server's open connection
 // picks the change up without a restart.
-const SCHEMA_VERSION = 14;
+const SCHEMA_VERSION = 15;
 
 interface DbState {
   path: string;

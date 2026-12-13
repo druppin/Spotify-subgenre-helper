@@ -31,6 +31,8 @@ import { NewPlaylistDialog } from "./QuickActions";
 import { GenerateGenresDialog, PlaylistGenresDialog } from "./GenreDialogs";
 import { CloseIcon, HeartIcon } from "./Icons";
 import { saveGenreTags, type SavedGenres } from "./GenreTagEditor";
+import type { FlowSchedule } from "@/lib/flowSchedule";
+import { ScheduleEditor } from "./ScheduleEditor";
 import { LibrarySongRow, type SongGenres, type SongRow, type SongRowActions } from "./LibrarySongRow";
 import { familyMark, type GenreFamily } from "@/lib/genreFamily";
 import { SpotifyLink } from "./SpotifyLink";
@@ -1144,6 +1146,7 @@ export function LostTracksView({ tabs }: { tabs: ReactNode }) {
         >
           {status === "loading" && load.fetchMode !== "none" ? "Scanning…" : "Update library"}
         </button>
+        <LibraryScheduleMenu />
       </header>
       {infoUri &&
         trackDetails[infoUri] &&
@@ -1739,5 +1742,41 @@ export function LostTracksView({ tabs }: { tabs: ReactNode }) {
       )}
       <NewPlaylistDialog dialogRef={newPlaylistDialogRef} onCreated={handlePlaylistCreated} showStar={false} />
     </div>
+  );
+}
+
+/** When the library updates itself, in a small dropdown beside Update library. */
+function LibraryScheduleMenu() {
+  const [schedule, setSchedule] = useState<FlowSchedule | null | undefined>(undefined);
+  useEffect(() => {
+    fetch("/api/library/schedule")
+      .then((res) => res.json())
+      .then((body) => setSchedule(body.schedule ?? null))
+      .catch(() => setSchedule(null));
+  }, []);
+  const change = (next: FlowSchedule | null) => {
+    setSchedule(next);
+    fetch("/api/library/schedule", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ schedule: next }),
+    })
+      .then((res) => res.json())
+      .then((body) => setSchedule(body.schedule ?? null))
+      .catch(() => {});
+  };
+  if (schedule === undefined) return null;
+  return (
+    <details className="relative flex-shrink-0">
+      <summary
+        title="Update the library by itself on a schedule"
+        className="cursor-pointer list-none rounded-md border border-line-strong px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised"
+      >
+        {schedule ? "Auto-update on" : "Auto-update"}
+      </summary>
+      <div className="absolute right-0 z-20 mt-1 w-72 rounded-lg border border-line bg-panel p-3 shadow-lg">
+        <ScheduleEditor label="Update library" schedule={schedule} onChange={change} />
+      </div>
+    </details>
   );
 }
