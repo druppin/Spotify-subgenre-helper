@@ -1,7 +1,7 @@
 # Changelog
 
 What changed in each release of Trackdiver. Downloads and
-install steps are on the [Releases page](https://github.com/druppin/Spotify-subgenre-helper/releases).
+install steps are on the [Releases page](https://github.com/druppin/Trackdiver/releases).
 
 ## [Unreleased]
 
@@ -62,14 +62,14 @@ There was no 1.3.0 release; this follows 1.2.0.
 ## [1.1.0] - 2026-10-22
 
 ### Added
-- **Compare versions of a song** that's in your library more than once, then keep one everywhere or mark them as different on purpose. ([#2](https://github.com/druppin/Spotify-subgenre-helper/issues/2))
-- **Original release dates** from MusicBrainz. ([#1](https://github.com/druppin/Spotify-subgenre-helper/issues/1))
+- **Compare versions of a song** that's in your library more than once, then keep one everywhere or mark them as different on purpose. ([#2](https://github.com/druppin/Trackdiver/issues/2))
+- **Original release dates** from MusicBrainz. ([#1](https://github.com/druppin/Trackdiver/issues/1))
 - Open any song from My library in the sorter's view.
 - A seek bar in My library's player.
 - Expand every song's genres and playlists at once.
 
 ### Fixed
-- Searching large playlists in My library no longer lags. ([#3](https://github.com/druppin/Spotify-subgenre-helper/issues/3))
+- Searching large playlists in My library no longer lags. ([#3](https://github.com/druppin/Trackdiver/issues/3))
 - Next.js updated to 16.3.8 for security fixes.
 
 ## [1.0.0] - 2026-10-20
@@ -85,7 +85,8 @@ The first public release.
 - A local, key-protected **library API** for other programs.
 - A record-shop design with light and dark themes.
 
-[1.4.0]: https://github.com/druppin/Spotify-subgenre-helper/releases/tag/v1.4.0
-[1.2.0]: https://github.com/druppin/Spotify-subgenre-helper/releases/tag/v1.2.0
-[1.1.0]: https://github.com/druppin/Spotify-subgenre-helper/releases/tag/v1.1.0
-[1.0.0]: https://github.com/druppin/Spotify-subgenre-helper/releases/tag/v1.0.0
+[1.5.0]: https://github.com/druppin/Trackdiver/releases/tag/v1.5.0
+[1.4.0]: https://github.com/druppin/Trackdiver/releases/tag/v1.4.0
+[1.2.0]: https://github.com/druppin/Trackdiver/releases/tag/v1.2.0
+[1.1.0]: https://github.com/druppin/Trackdiver/releases/tag/v1.1.0
+[1.0.0]: https://github.com/druppin/Trackdiver/releases/tag/v1.0.0

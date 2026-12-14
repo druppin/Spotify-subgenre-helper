@@ -40,5 +40,5 @@ linux:
 publish:
   provider: github
   owner: druppin
-  repo: Spotify-subgenre-helper
+  repo: Trackdiver
   releaseType: draft

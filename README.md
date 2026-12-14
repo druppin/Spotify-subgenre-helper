@@ -94,7 +94,7 @@ The app has three tabs: **Subgenre sorter**, **My library** and **Flows**.
 ## Install
 
 Download the installer for your computer from the
-[Releases page](https://github.com/druppin/Spotify-subgenre-helper/releases):
+[Releases page](https://github.com/druppin/Trackdiver/releases):
 `.exe` for Windows, `.dmg` for macOS (arm64 for Apple Silicon, x64 for Intel),
 `.AppImage` for Linux. Open it, and the app opens in your browser at
 `http://127.0.0.1:3000` and walks you through setup. A small window shows it's
