@@ -5,13 +5,22 @@ install steps are on the [Releases page](https://github.com/druppin/Spotify-subg
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-14
+
+The app is now called **Trackdiver**: Spotify's design guidelines don't allow "Spotify" in an app's name. Your data, settings and install stay where they were.
+
 ### Added
+- **Disconnect Spotify** in Settings: logs out and deletes the data built from your Spotify account, keeping your music folder scan, Prompt Lab prompts and API keys. It links to your Spotify account page to revoke access there too.
+- **Links back to Spotify**: songs, playlists, artists and releases carry a Spotify icon that opens them on Spotify (or in the Spotify app).
 - **Artists**: a saved list of artists to dig through. Each artist's releases are listed newest first as albums, singles and compilations, with opened ones marked seen. A release's songs show whether they're already in your library, which other releases have them, and Last.fm play counts (with a Last.fm key). Songs with few plays next to the artist's others, tagged with subgenres you like, are marked as hidden gems. A + next to each artist in the subgenre sorter adds them to the list.
 - **Background song info**: while the app is open and idle, it looks up Last.fm, MusicBrainz and audio info for your library's songs (untagged ones first) and saves it, so generating their genres later is faster. Turn it off in Settings → Display.
 - **Fetch info** in the Generate genres window: saves the info for a playlist's untagged songs without asking the AI, running alongside a genre run so the lookups get ahead of the analyzing.
 - **Bookmarks** in the sorter's source playlist: one per playlist and order, marking the furthest song you've reached. Switching order or coming back to the playlist picks up there, and **Back to bookmark** jumps to it.
 
 ### Changed
+- The AI is no longer sent Spotify's song data. It works from what MusicBrainz, Last.fm, Deezer, ReccoBeats and your own files say about each song.
+- MusicBrainz lookups match a song by its ISRC first, so remixes, covers and edits with the same title are no longer mixed up.
+- Cover art is shown as it is: no rotated stacks, dimming or badges on top.
 - **Flows**: running a flow now also removes songs from its playlist that aren't in any of its sources, including songs added by hand. Before, it only removed songs it had added itself.
 - **Subgenre sorter**: the source playlist restored from last time waits for Play (or a click on a song) instead of starting on its own.
 
