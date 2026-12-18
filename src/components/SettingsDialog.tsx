@@ -332,6 +332,19 @@ export function SettingsForm({ onSaved }: { onSaved?: (settings: SettingsRespons
         <MusicFolderScan folder={saved.MUSIC_FOLDER.value ?? null} />
       </Section>
 
+      <Section title="Mixxx via Cratekeeper (optional)">
+        <p className="text-sm text-muted">
+          When there&apos;s no BPM or key for a song online, ask your Mixxx library through Cratekeeper&apos;s trackinfo
+          mod. Give the Python it&apos;s installed in; leave empty to turn it off.
+        </p>
+        <Field
+          label="Cratekeeper Python"
+          note={envNote("CRATEKEEPER_PYTHON") ?? "The full path, e.g. /home/you/.local/share/cratekeeper-env/.venv/bin/python"}
+        >
+          <input className={inputClass} value={value("CRATEKEEPER_PYTHON")} onChange={set("CRATEKEEPER_PYTHON")} />
+        </Field>
+      </Section>
+
       <div className="flex items-center justify-end gap-3">
         {status?.kind === "saved" && (
           <span className={`text-sm ${status.message ? "text-warn" : "text-ok"}`}>{status.message ?? "Saved"}</span>

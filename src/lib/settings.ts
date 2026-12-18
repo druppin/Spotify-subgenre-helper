@@ -20,6 +20,8 @@ export const SETTING_NAMES = [
   "LASTFM_API_KEY",
   // A folder of the user's own audio files, measured for mix density (see localAudio.ts).
   "MUSIC_FOLDER",
+  // The Python that has Cratekeeper's trackinfo mod, asked for Mixxx's BPM and key (see mixxx.ts).
+  "CRATEKEEPER_PYTHON",
 ] as const;
 export type SettingName = (typeof SETTING_NAMES)[number];
 
@@ -48,8 +50,8 @@ interface SettingsFile {
   sessionSecret?: string;
 }
 
-// What a profile holds: every key. The music folder is the same files whoever's logged in.
-const PROFILE_SETTINGS: SettingName[] = SETTING_NAMES.filter((name) => name !== "MUSIC_FOLDER");
+// What a profile holds: every key. The music folder and Mixxx library are the same files whoever's logged in.
+const PROFILE_SETTINGS: SettingName[] = SETTING_NAMES.filter((name) => name !== "MUSIC_FOLDER" && name !== "CRATEKEEPER_PYTHON");
 export const DEFAULT_PROFILE = "Default";
 
 // The active profile's data folder, on globalThis so every route sees a switch.

@@ -28,6 +28,9 @@ export interface TrackContext {
   // present for songs in their music folder.
   mixDensity?: import("@/lib/mixDensity").MixDensity;
   soundsLike?: import("@/lib/soundsLike").SoundsLike;
+  // From the user's Mixxx library through Cratekeeper (see mixxx.ts); only
+  // looked up, and present, when audioFeatures is null.
+  mixxx?: { bpm: number | null; key: string | null };
 }
 
 export interface TrackSummary {

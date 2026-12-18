@@ -81,6 +81,11 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: `There's no folder at ${folder}.` }, { status: 400 });
   }
 
+  const python = changes.CRATEKEEPER_PYTHON?.trim();
+  if (python && !statSync(python, { throwIfNoEntry: false })?.isFile()) {
+    return NextResponse.json({ error: `There's no Python at ${python}.` }, { status: 400 });
+  }
+
   // Check the keys being changed, with the saved values filling in the rest.
   const after = (name: SettingName) => (name in changes ? changes[name]?.trim() : getSetting(name)) || "";
   const touched = (...names: SettingName[]) => names.some((name) => changes[name]?.trim());

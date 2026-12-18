@@ -65,6 +65,11 @@ export function TrackDataPanel({ context }: { context: TrackContext }) {
           <Stat label="Instrumental" value={pct(context.audioFeatures.instrumentalness)} />
           <Stat label="Live" value={pct(context.audioFeatures.liveness)} />
         </div>
+      ) : context.mixxx ? (
+        <div className="grid grid-cols-4 gap-1.5" title="From your Mixxx library, through Cratekeeper">
+          {context.mixxx.bpm && <Stat label="BPM (Mixxx)" value={Math.round(context.mixxx.bpm).toString()} />}
+          {context.mixxx.key && <Stat label="Key (Mixxx)" value={context.mixxx.key} />}
+        </div>
       ) : (
         <p className="text-xs text-muted">No audio feature data available for this track.</p>
       )}

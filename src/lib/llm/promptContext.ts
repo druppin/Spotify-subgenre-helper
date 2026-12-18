@@ -22,5 +22,7 @@ export function promptContext(c: TrackContext) {
     audioFeatures: c.audioFeatures,
     mixDensity: c.mixDensity,
     soundsLike: c.soundsLike,
+    // The user's own Mixxx analysis, not Spotify Content.
+    mixxx: c.mixxx,
   };
 }

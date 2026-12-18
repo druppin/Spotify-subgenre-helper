@@ -9,6 +9,8 @@ import type { SpotifyClient } from "@/lib/spotify/client";
 import type { TrackContext } from "@/lib/llm/types";
 import { getTrackDetailsCached } from "@/lib/playlistIndex";
 import { getMixDensity, getSoundsLike } from "@/lib/localAudio";
+import { mixxxTracks } from "@/lib/mixxx";
+import { getSetting } from "@/lib/settings";
 
 // Bump the namespace whenever TrackContext gains a field, so contexts cached
 // before it existed get rebuilt instead of served without it. (v4 also
@@ -59,7 +61,25 @@ export async function buildTrackContext(
   const built = await inForeground(() => buildSavedContext(trackId, spotify, onStep, refresh));
   const mixDensity = getMixDensity(trackId) ?? undefined;
   const soundsLike = getSoundsLike(trackId) ?? undefined;
-  return mixDensity || soundsLike ? { ...built, context: { ...built.context, mixDensity, soundsLike } } : built;
+  const mixxx = built.context.audioFeatures ? undefined : await getMixxx(built.context);
+  return mixDensity || soundsLike || mixxx
+    ? { ...built, context: { ...built.context, mixDensity, soundsLike, mixxx } }
+    : built;
+}
+
+// BPM and key from the user's Mixxx library, for songs ReccoBeats doesn't know.
+// Undefined when Cratekeeper is off, can't be run, or Mixxx has neither.
+async function getMixxx(c: TrackContext): Promise<TrackContext["mixxx"]> {
+  const python = getSetting("CRATEKEEPER_PYTHON");
+  if (!python) return undefined;
+  try {
+    const tracks = await mixxxTracks(python, { spotifyId: c.trackId, artist: c.artistNames[0], title: c.trackName });
+    const t = tracks.find((t) => t.bpm || t.key);
+    return t ? { bpm: t.bpm || null, key: t.key || null } : undefined;
+  } catch (e) {
+    console.warn(`Couldn't ask Cratekeeper about ${c.trackId}:`, e instanceof Error ? e.message : e);
+    return undefined;
+  }
 }
 
 async function buildSavedContext(
