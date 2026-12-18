@@ -8,7 +8,7 @@ import { DATA_DIR } from "@/lib/dataDir";
 import { sql, transaction } from "@/lib/db";
 import { dipsFromSlices, mixDensity, spotifyIdFromTag, type AudioMeasures, type MixDensity } from "@/lib/mixDensity";
 import { getSetting } from "@/lib/settings";
-import { soundsLike, type SoundsLike } from "@/lib/soundsLike";
+import { distinctiveTags, EMBEDDING_SIZE, playlistCohesion, playlistFits, scaler, similarities, songFits, soundGroups, soundsLike, type SoundsLike } from "@/lib/soundsLike";
 
 /*
  * Mix density from the user's own audio files. A scan walks the music
@@ -333,29 +333,217 @@ async function listenToChanged() {
   }
 }
 
-/** The playlists of the songs that sound most like this one, if its file has been listened to. */
-export function getSoundsLike(trackId: string): SoundsLike | null {
-  if (!getSetting("MUSIC_FOLDER")) return null;
-  const embeddings = sql("SELECT track_id, embedding FROM track_audio WHERE length(embedding) > 0").all() as {
+function embeddings() {
+  const rows = sql("SELECT track_id, embedding FROM track_audio WHERE length(embedding) > 0").all() as {
     track_id: string;
     embedding: Uint8Array;
   }[];
-  const asFloats = (blob: Uint8Array) => new Float32Array(blob.buffer.slice(blob.byteOffset, blob.byteOffset + blob.byteLength));
-  const target = embeddings.find((e) => e.track_id === trackId);
-  if (!target) return null;
-  const playlistsOf = new Map<string, string[]>();
+  return new Map(rows.map((r) => [r.track_id, new Float32Array(r.embedding.buffer.slice(r.embedding.byteOffset, r.embedding.byteOffset + r.embedding.byteLength))]));
+}
+
+// Each song's playlists, as { id, name, excluded }.
+function playlistsBySong() {
+  const playlistsOf = new Map<string, { id: string; name: string; excluded: boolean }[]>();
   for (const row of sql(
-    `SELECT DISTINCT t.id, p.name FROM place_tracks pt
+    `SELECT DISTINCT t.id AS track_id, p.id, p.name, x.place_id IS NOT NULL AS excluded FROM place_tracks pt
      JOIN places p ON p.id = pt.place_id JOIN tracks t ON t.uri = pt.track_uri
+     LEFT JOIN sounds_like_excluded x ON x.place_id = p.id
      WHERE p.kind = 'playlist' AND p.name IS NOT NULL`
-  ).all() as { id: string; name: string }[]) {
-    playlistsOf.set(row.id, [...(playlistsOf.get(row.id) ?? []), row.name]);
+  ).all() as { track_id: string; id: string; name: string; excluded: number }[]) {
+    const list = playlistsOf.get(row.track_id) ?? [];
+    list.push({ id: row.id, name: row.name, excluded: row.excluded === 1 });
+    playlistsOf.set(row.track_id, list);
   }
-  // Every other song that's in a playlist; songs in none have no vote.
-  const library = embeddings
-    .filter((e) => e.track_id !== trackId && playlistsOf.has(e.track_id))
-    .map((e) => ({ embedding: asFloats(e.embedding), playlists: playlistsOf.get(e.track_id)! }));
-  return soundsLike(asFloats(target.embedding), library);
+  return playlistsOf;
+}
+
+/** The playlists of the songs that sound most like this one, if its file has been listened to. */
+export function getSoundsLike(trackId: string): SoundsLike | null {
+  if (!getSetting("MUSIC_FOLDER")) return null;
+  const all = embeddings();
+  const target = all.get(trackId);
+  if (!target) return null;
+  const playlistsOf = playlistsBySong();
+  // Every other song in a playlist that counts; songs in none have no vote.
+  const library = [...all]
+    .filter(([id]) => id !== trackId)
+    .map(([id, embedding]) => ({ embedding, playlists: (playlistsOf.get(id) ?? []).filter((p) => !p.excluded).map((p) => p.name) }))
+    .filter((song) => song.playlists.length > 0);
+  return soundsLike(target, library);
+}
+
+export interface SoundsLikePlaylist {
+  id: string;
+  name: string;
+  songs: number;
+  // Songs whose file has been listened to; only these are scored.
+  listened: number;
+  cohesion: number | null;
+  excluded: boolean;
+}
+
+// Scaled against every song in any playlist, excluded or not, so a
+// playlist's scores don't change when another is turned off.
+function scaledLibrary() {
+  const all = embeddings();
+  const playlistsOf = playlistsBySong();
+  const scaled = scaler([...playlistsOf.keys()].flatMap((id) => (all.has(id) ? [{ embedding: all.get(id)! }] : [])));
+  return { all, playlistsOf, scaled };
+}
+
+/** Every playlist, with how alike its songs sound and whether it counts for "Sounds like". */
+export function getSoundsLikePlaylists(): SoundsLikePlaylist[] {
+  const { all, playlistsOf, scaled } = scaledLibrary();
+  const byPlaylist = new Map<string, SoundsLikePlaylist & { vectors: Float64Array[] }>();
+  for (const [trackId, playlists] of playlistsOf) {
+    const embedding = all.get(trackId);
+    const vector = embedding && scaled(embedding);
+    for (const p of playlists) {
+      const entry = byPlaylist.get(p.id) ?? { ...p, songs: 0, listened: 0, cohesion: null, vectors: [] };
+      entry.songs++;
+      if (vector) {
+        entry.listened++;
+        entry.vectors.push(vector);
+      }
+      byPlaylist.set(p.id, entry);
+    }
+  }
+  return [...byPlaylist.values()]
+    .map(({ vectors, ...p }) => ({ ...p, cohesion: playlistCohesion(vectors) }))
+    .sort((a, b) => (b.cohesion ?? -1) - (a.cohesion ?? -1) || a.name.localeCompare(b.name));
+}
+
+function dotWith(a: Float64Array, b: Float64Array) {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += a[i] * b[i];
+  return s;
+}
+
+export interface SoundsLikeSong {
+  trackId: string;
+  name: string;
+  artists: string;
+  // Null for songs not listened to yet, which are listed last.
+  fit: number | null;
+  closest: string | null;
+  group: number | null;
+  // A counted playlist it isn't in that it sounds clearly more like (by 1 point or more) than any it is in.
+  betterHome: { name: string; fit: number } | null;
+  tags: string[];
+  density: { label: string; sparseness: number } | null;
+}
+
+export interface SoundsLikePlaylistDetail {
+  id: string;
+  name: string;
+  excluded: boolean;
+  cohesion: number | null;
+  // label: tags more common in this group than the rest; mix: sparser or denser than the playlist, when clearly so.
+  groups: { label: string; size: number; cohesion: number | null; examples: string[]; mix: "sparser" | "denser" | null }[];
+  songs: SoundsLikeSong[];
+}
+
+/** Why a playlist's songs do or don't sound alike: each song's fit, the groups it holds, and better homes for odd ones out. */
+export function getSoundsLikePlaylistDetail(placeId: string): SoundsLikePlaylistDetail | null {
+  const place = sql("SELECT p.name, x.place_id IS NOT NULL AS excluded FROM places p LEFT JOIN sounds_like_excluded x ON x.place_id = p.id WHERE p.id = ? AND p.kind = 'playlist'").get(placeId) as
+    | { name: string | null; excluded: number }
+    | undefined;
+  if (!place) return null;
+  const { all, playlistsOf, scaled } = scaledLibrary();
+  const vectorOf = new Map([...playlistsOf.keys()].flatMap((id) => (all.has(id) ? [[id, scaled(all.get(id)!)] as const] : [])));
+
+  // Each counted playlist's summed vectors, for better homes.
+  const sums = new Map<string, { id: string; name: string; sum: Float64Array; size: number }>();
+  for (const [trackId, playlists] of playlistsOf) {
+    const v = vectorOf.get(trackId);
+    if (!v) continue;
+    for (const p of playlists) {
+      if (p.excluded || p.id === placeId) continue;
+      const entry = sums.get(p.id) ?? { id: p.id, name: p.name, sum: new Float64Array(v.length), size: 0 };
+      for (let i = 0; i < v.length; i++) entry.sum[i] += v[i];
+      entry.size++;
+      sums.set(p.id, entry);
+    }
+  }
+
+  const memberIds = [...playlistsOf].filter(([, ps]) => ps.some((p) => p.id === placeId)).map(([id]) => id);
+  const listened = memberIds.filter((id) => vectorOf.has(id));
+  const vectors = listened.map((id) => vectorOf.get(id)!);
+  const sim = similarities(vectors);
+  const fits = songFits(sim);
+  const groupOf = soundGroups(vectors, sim);
+
+  const info = new Map<string, { name: string; artists: string }>();
+  const tagsOf = new Map<string, string[]>();
+  for (const id of memberIds) {
+    const row = sql("SELECT name, artists FROM tracks WHERE id = ? LIMIT 1").get(id) as { name: string; artists: string } | undefined;
+    info.set(id, { name: row?.name ?? id, artists: row ? (JSON.parse(row.artists) as string[]).join(", ") : "" });
+    tagsOf.set(id, (sql("SELECT genre FROM track_genre_tags WHERE track_id = ? ORDER BY position").all(id) as { genre: string }[]).map((t) => t.genre));
+  }
+
+  const scoredIndex = new Map(listened.map((id, i) => [id, i]));
+  const songs: SoundsLikeSong[] = memberIds.map((id) => {
+    const i = scoredIndex.get(id);
+    const density = getMixDensity(id);
+    const base = { trackId: id, ...info.get(id)!, tags: tagsOf.get(id)!.slice(0, 3), density: density && { label: density.label, sparseness: density.sparseness } };
+    if (i === undefined) return { ...base, fit: null, closest: null, group: null, betterHome: null };
+    const { fit, closest } = fits[i];
+    // A playlist it isn't in, and only when it beats the best one it is in
+    // (this or another): a catch-all's song already filed elsewhere gets no hint.
+    const isIn = (p: { id: string }) => playlistsOf.get(id)!.some((m) => m.id === p.id);
+    const candidates = [...sums.values()];
+    // Under 5 listened songs, a playlist's average is too jumpy to suggest.
+    const home = playlistFits(vectors[i], candidates.filter((p) => !isIn(p) && p.size >= 5).map((p) => ({ ...p, member: false })))[0];
+    const bestOwn = Math.max(fit, ...playlistFits(vectors[i], candidates.filter(isIn).map((p) => ({ ...p, member: true }))).map((p) => p.fit));
+    return {
+      ...base,
+      fit,
+      closest: closest >= 0 ? info.get(listened[closest])!.name : null,
+      group: groupOf[i],
+      betterHome: home && home.fit >= bestOwn + 1 ? home : null,
+    };
+  });
+  songs.sort((a, b) => (b.fit ?? -Infinity) - (a.fit ?? -Infinity) || a.name.localeCompare(b.name));
+
+  const groupCount = listened.length ? Math.max(...groupOf) + 1 : 0;
+  const sparseness = (ids: string[]) => {
+    const known = ids.flatMap((id) => songs.find((s) => s.trackId === id)?.density?.sparseness ?? []);
+    return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
+  };
+  const overall = sparseness(listened);
+  const groups = Array.from({ length: groupCount }, (_, g) => {
+    const members = listened.filter((_, i) => groupOf[i] === g);
+    const others = listened.filter((_, i) => groupOf[i] !== g);
+    const tags = distinctiveTags(members.map((id) => tagsOf.get(id)!), others.map((id) => tagsOf.get(id)!));
+    // The songs nearest the group's middle, as examples of how it sounds.
+    const centre = new Float64Array(EMBEDDING_SIZE);
+    for (const id of members) vectorOf.get(id)!.forEach((x, d) => (centre[d] += x));
+    const examples = [...members]
+      .sort((a, b) => dotWith(centre, vectorOf.get(b)!) - dotWith(centre, vectorOf.get(a)!))
+      .slice(0, 3)
+      .map((id) => info.get(id)!.name);
+    const own = sparseness(members);
+    // Mix density is 0 at typical, about ±1 a step; half a step apart is worth saying.
+    const mix = own === null || overall === null || Math.abs(own - overall) < 0.5 ? null : own > overall ? ("sparser" as const) : ("denser" as const);
+    return {
+      // No telling tags (a playlist all tagged alike): name it by its mix if that differs.
+      label: tags.length ? tags.join(" · ") : mix ? `${mix} mixes` : `Group ${g + 1}`,
+      size: members.length,
+      cohesion: playlistCohesion(members.map((id) => vectorOf.get(id)!)),
+      examples,
+      mix,
+    };
+  });
+
+  return { id: placeId, name: place.name ?? placeId, excluded: place.excluded === 1, cohesion: playlistCohesion(vectors), groups, songs };
+}
+
+/** Turns a playlist on or off as a "Sounds like" candidate. False if there's no such playlist. */
+export function setSoundsLikeExcluded(placeId: string, excluded: boolean): boolean {
+  if (!sql("SELECT 1 FROM places WHERE id = ? AND kind = 'playlist'").get(placeId)) return false;
+  if (excluded) sql("INSERT OR IGNORE INTO sounds_like_excluded (place_id) VALUES (?)").run(placeId);
+  else sql("DELETE FROM sounds_like_excluded WHERE place_id = ?").run(placeId);
+  return true;
 }
 
 /** The song's mix density, if its file in the music folder has been measured. */

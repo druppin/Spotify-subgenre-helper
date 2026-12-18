@@ -130,22 +130,46 @@ function powerSpectrum(re: Float64Array): Float64Array {
 }
 
 /**
- * The playlists of the 10 songs that sound most like `target`, by cosine
- * similarity after scaling each of the 1280 numbers to the library's own
- * spread. Null when fewer than 10 songs are in playlists.
+ * Turns embeddings into unit vectors after scaling each of the 1280 numbers
+ * to the library's own spread, so cosine similarity is a plain dot product.
  */
-export function soundsLike(target: Float32Array, library: { embedding: Float32Array; playlists: string[] }[]): SoundsLike | null {
-  if (library.length < NEIGHBOURS) return null;
+export function scaler(library: { embedding: Float32Array }[]) {
   const mean = new Float64Array(EMBEDDING_SIZE);
   const sd = new Float64Array(EMBEDDING_SIZE);
   for (const { embedding } of library) for (let i = 0; i < EMBEDDING_SIZE; i++) mean[i] += embedding[i] / library.length;
   for (const { embedding } of library) for (let i = 0; i < EMBEDDING_SIZE; i++) sd[i] += (embedding[i] - mean[i]) ** 2 / library.length;
   for (let i = 0; i < EMBEDDING_SIZE; i++) sd[i] = Math.sqrt(sd[i]) || 1;
-  const scaled = (e: Float32Array) => {
+  return (e: Float32Array) => {
     const z = Float64Array.from({ length: EMBEDDING_SIZE }, (_, i) => (e[i] - mean[i]) / sd[i]);
     const norm = Math.hypot(...z) || 1;
     return z.map((x) => x / norm);
   };
+}
+
+/**
+ * How alike a playlist's songs sound, 0-10: their average cosine similarity
+ * to each other, times 10. Songs picked at random score about 0; on a real
+ * library, catch-alls score 0-1 and tight genre playlists 3-6. Null under 3 songs.
+ */
+export function playlistCohesion(songs: Float64Array[]): number | null {
+  const n = songs.length;
+  if (n < 3) return null;
+  // The mean pairwise cosine of unit vectors is (|sum|^2 - n) / (n(n-1)): O(n), no pairs.
+  const sum = new Float64Array(EMBEDDING_SIZE);
+  for (const s of songs) for (let i = 0; i < EMBEDDING_SIZE; i++) sum[i] += s[i];
+  let squared = 0;
+  for (let i = 0; i < EMBEDDING_SIZE; i++) squared += sum[i] * sum[i];
+  return Math.max(0, Math.round(((squared - n) / (n * (n - 1))) * 100) / 10);
+}
+
+/**
+ * The playlists of the 10 songs that sound most like `target`, by cosine
+ * similarity after scaling (see scaler). Null when fewer than 10 songs are
+ * in playlists.
+ */
+export function soundsLike(target: Float32Array, library: { embedding: Float32Array; playlists: string[] }[]): SoundsLike | null {
+  if (library.length < NEIGHBOURS) return null;
+  const scaled = scaler(library);
   const t = scaled(target);
   const nearest = library
     .map((song) => {
@@ -169,4 +193,129 @@ export function soundsLike(target: Float32Array, library: { embedding: Float32Ar
     .sort((a, b) => b.songs - b.typical - (a.songs - a.typical) || a.name.localeCompare(b.name))
     .slice(0, 4);
   return { playlists, meaning: MEANING };
+}
+
+function dot(a: Float64Array, b: Float64Array) {
+  let s = 0;
+  for (let i = 0; i < EMBEDDING_SIZE; i++) s += a[i] * b[i];
+  return s;
+}
+
+/** Every pair's cosine similarity, for unit vectors from scaler(). */
+export function similarities(vectors: Float64Array[]): Float64Array[] {
+  const n = vectors.length;
+  const sim = Array.from({ length: n }, () => new Float64Array(n));
+  for (let i = 0; i < n; i++) {
+    sim[i][i] = 1;
+    for (let j = i + 1; j < n; j++) sim[i][j] = sim[j][i] = dot(vectors[i], vectors[j]);
+  }
+  return sim;
+}
+
+/** Each song's average similarity to the rest of its playlist (x10, like playlistCohesion), and the song it's closest to. */
+export function songFits(sim: Float64Array[]): { fit: number; closest: number }[] {
+  const n = sim.length;
+  return sim.map((row, i) => {
+    let sum = 0;
+    let closest = -1;
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      sum += row[j];
+      if (closest < 0 || row[j] > row[closest]) closest = j;
+    }
+    return { fit: n > 1 ? Math.round((sum / (n - 1)) * 100) / 10 : 0, closest };
+  });
+}
+
+/**
+ * The sound groups a playlist holds: spherical k-means for 2-4 groups from
+ * fixed farthest-point seeds, keeping the split with the best silhouette.
+ * One group when no split is clear (silhouette 0.1 or under, a group under
+ * 3 songs) or there are under 8 songs.
+ */
+export function soundGroups(vectors: Float64Array[], sim: Float64Array[]): number[] {
+  const n = vectors.length;
+  const one = new Array<number>(n).fill(0);
+  if (n < 8) return one;
+  let best = { score: 0.1, groups: one };
+  const fits = songFits(sim);
+  const oddest = fits.reduce((m, f, i) => (f.fit < fits[m].fit ? i : m), 0);
+  for (let k = 2; k <= 4; k++) {
+    // Seeds: the song least like the rest, then each next song least like the seeds so far.
+    const seeds = [oddest];
+    while (seeds.length < k) {
+      let pick = -1;
+      let pickSim = Infinity;
+      for (let i = 0; i < n; i++) {
+        const nearest = Math.max(...seeds.map((s) => sim[i][s]));
+        if (!seeds.includes(i) && nearest < pickSim) [pick, pickSim] = [i, nearest];
+      }
+      seeds.push(pick);
+    }
+    let centres = seeds.map((s) => vectors[s]);
+    let groups = one;
+    for (let round = 0; round < 20; round++) {
+      const next = vectors.map((v) => centres.reduce((m, c, g) => (dot(v, c) > dot(v, centres[m]) ? g : m), 0));
+      if (next.every((g, i) => g === groups[i]) && round > 0) break;
+      groups = next;
+      centres = centres.map((old, g) => {
+        const c = new Float64Array(EMBEDDING_SIZE);
+        vectors.forEach((v, i) => {
+          if (groups[i] === g) for (let d = 0; d < EMBEDDING_SIZE; d++) c[d] += v[d];
+        });
+        const norm = Math.hypot(...c);
+        return norm ? c.map((x) => x / norm) : old;
+      });
+    }
+    const sizes = Array.from({ length: k }, (_, g) => groups.filter((x) => x === g).length);
+    if (sizes.some((s) => s < 3)) continue;
+    // Silhouette, with 1 - cosine as the distance.
+    let total = 0;
+    for (let i = 0; i < n; i++) {
+      const meanDist = (g: number) => {
+        let s = 0;
+        for (let j = 0; j < n; j++) if (j !== i && groups[j] === g) s += 1 - sim[i][j];
+        return s / (sizes[g] - (g === groups[i] ? 1 : 0));
+      };
+      const a = meanDist(groups[i]);
+      const b = Math.min(...sizes.map((_, g) => (g === groups[i] ? Infinity : meanDist(g))));
+      total += (b - a) / Math.max(a, b);
+    }
+    if (total / n > best.score) best = { score: total / n, groups };
+  }
+  return best.groups;
+}
+
+/**
+ * The playlist a song sounds most like, as its average similarity (x10) to
+ * each playlist's songs, from their summed unit vectors; the song itself is
+ * left out of playlists it's in.
+ */
+export function playlistFits(vector: Float64Array, playlists: { name: string; sum: Float64Array; size: number; member: boolean }[]) {
+  return playlists
+    .filter((p) => p.size - (p.member ? 1 : 0) > 0)
+    .map((p) => ({ name: p.name, fit: Math.round(((dot(vector, p.sum) - (p.member ? 1 : 0)) / (p.size - (p.member ? 1 : 0))) * 100) / 10 }))
+    .sort((a, b) => b.fit - a.fit);
+}
+
+/**
+ * The tags that set a group apart from the rest of its playlist: the most
+ * over-represented (share in the group minus share in the rest), each on at
+ * least a fifth of the group's songs. Tags every group shares say nothing.
+ */
+export function distinctiveTags(group: string[][], rest: string[][], count = 2): string[] {
+  const share = (songs: string[][]) => {
+    const counts = new Map<string, number>();
+    for (const tags of songs) for (const tag of new Set(tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    return new Map([...counts].map(([tag, n]) => [tag, n / (songs.length || 1)]));
+  };
+  const inGroup = share(group);
+  const inRest = share(rest);
+  return [...inGroup]
+    .filter(([, s]) => s >= 0.2)
+    .map(([tag, s]) => ({ tag, lift: s - (inRest.get(tag) ?? 0) }))
+    .filter((t) => t.lift > 0.1)
+    .sort((a, b) => b.lift - a.lift || a.tag.localeCompare(b.tag))
+    .slice(0, count)
+    .map((t) => t.tag);
 }

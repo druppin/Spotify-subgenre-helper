@@ -2,6 +2,7 @@
 
 import type { TrackContext } from "@/lib/llm/types";
 import { formatMusicalKey } from "@/lib/musicKey";
+import { SoundsLikePlaylistsButton } from "./SoundsLikeDialog";
 import type { GenreVote, MusicBrainzInfo } from "@/lib/musicbrainz";
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -38,7 +39,7 @@ export function TrackDataPanel({ context }: { context: TrackContext }) {
         </p>
       )}
       {context.soundsLike && context.soundsLike.playlists.length > 0 && (
-        <p
+        <div
           className="text-xs text-muted"
           title="From your audio file: how many of the 10 songs in your playlists that sound most like this one are in each playlist."
         >
@@ -49,7 +50,9 @@ export function TrackDataPanel({ context }: { context: TrackContext }) {
               <span className="font-semibold text-ink-2">{p.name}</span> {p.songs}/10
             </span>
           ))}
-        </p>
+          {" "}
+          <SoundsLikePlaylistsButton className="underline decoration-dotted hover:text-ink-2">change playlists</SoundsLikePlaylistsButton>
+        </div>
       )}
       {context.audioFeatures ? (
         <div className="grid grid-cols-4 gap-1.5">

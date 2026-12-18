@@ -6,6 +6,7 @@ import type { SettingsResponse } from "@/app/api/settings/route";
 import type { ApiKeyInfo } from "@/lib/api/tokens";
 import type { Profiles, SettingName } from "@/lib/settings";
 import { setDisplayPrefs, useDisplayPrefs, type ConfidenceDisplay, type ThemePref } from "@/lib/displayPrefs";
+import { SoundsLikePlaylistsButton } from "./SoundsLikeDialog";
 import { CloseIcon } from "./Icons";
 
 // Free options first: Gemini's free tier is the easiest start.
@@ -435,6 +436,14 @@ function MusicFolderScan({ folder }: { folder: string | null }) {
           >
             Get sound model
           </button>
+        </div>
+      )}
+      {status.soundModel && counts.listened > 0 && (
+        <div className="flex items-center gap-3">
+          <p className="flex-1 text-muted">Choose which playlists a song can &ldquo;sound like&rdquo;, and see how alike each one&apos;s songs are.</p>
+          <SoundsLikePlaylistsButton className="shrink-0 rounded-md border border-line-strong px-3 py-1 text-sm hover:border-ink-2">
+            Sounds like playlists…
+          </SoundsLikePlaylistsButton>
         </div>
       )}
     </div>

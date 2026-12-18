@@ -239,6 +239,11 @@ CREATE TABLE IF NOT EXISTS track_audio (
   measured_at INTEGER NOT NULL
 );
 
+-- Playlists the user turned off as "Sounds like" candidates (see
+-- getSoundsLike in localAudio.ts). Not tied to places, whose rows are
+-- rewritten on every download.
+CREATE TABLE IF NOT EXISTS sounds_like_excluded (place_id TEXT PRIMARY KEY);
+
 -- Copies of a playlist's songs' tags, to compare with and restore (see
 -- tagSnapshots in trackGenres.ts). tags is JSON: track ID -> TrackGenres.
 CREATE TABLE IF NOT EXISTS tag_snapshots (
@@ -337,7 +342,7 @@ const ADDED_COLUMNS: { table: string; column: string; declaration: string }[] = 
 const LATE_INDEXES = "CREATE INDEX IF NOT EXISTS tracks_base_title ON tracks(base_title);";
 // Bumped whenever the schema changes, so a dev server's open connection
 // picks the change up without a restart.
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 
 interface DbState {
   path: string;
